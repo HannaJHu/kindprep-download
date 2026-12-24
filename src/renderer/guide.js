@@ -174,7 +174,7 @@
   // Closing with Esc counts as "later": it opens again next time until finished.
   dlg.addEventListener('close', () => window.RM.refreshHome());
 
-  window.Guide = { open(at = 0) { step = at; render(); if (!dlg.open) dlg.showModal(); $('gNext').focus(); } }; // focus the next step, not the ×
+  window.Guide = { refresh() { if (dlg.open && step === STEPS.length - 1) render(); }, open(at = 0) { step = at; render(); if (!dlg.open) dlg.showModal(); $('gNext').focus(); } }; // focus the next step, not the ×
 
   // The privacy notice comes first, once. Esc can't skip it: closing the window is the way to say no.
   const NOTICE = '2026-12';

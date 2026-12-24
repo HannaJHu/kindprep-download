@@ -1268,7 +1268,7 @@ async function getModel() { // also used by the setup guide and Home
   refreshHome();
   if (warnMsg.startsWith('The speech download')) warn('');
   const r = await api.downloadModel();
-  MODEL.busy = false; MODEL.failed = !r.ok; $('dlModel').disabled = false; await modelState(); refreshHome();
+  MODEL.busy = false; MODEL.failed = !r.ok; $('dlModel').disabled = false; await modelState(); refreshHome(); window.Guide?.refresh();
   if (!r.ok) { r.error = 'Check your internet and try again.'; warn('The speech download stopped. Check your internet, then try again in Settings, Calls and audio.', 'settings', page === 'settings'); }
   else refreshKeys(); // an old message about it goes away
   return r;

@@ -258,10 +258,9 @@ async function stopCall() {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file, JSON.stringify(record, null, 2));
   let text = '';
-  const ai = store.hasKey('anthropic') ? null : anyAi();
-  if (settings.coachReport && (!ai || ai.models.length)) {
+  if (settings.coachReport && (store.hasKey('anthropic') || anyAi().models.length)) {
     send(panel, 'report', { loading: true });
-    try { text = await claude.report({ apiKey: store.getKey('anthropic'), settings: aiSettings(), transcript, stats, ai }); }
+    try { text = await writeReport({ transcript, stats }); }
     catch (e) { text = `Could not make the report. ${claude.friendlyError(e)}`; }
   }
   // Re-read first: you may have renamed the call (or guessed speakers) while the report was being written.
@@ -334,6 +333,14 @@ async function preflight() {
 // - Lasting style patterns become style notes.
 // - The questions they asked (with your answer, cleaned of filler words) and likely next questions go to the interview.
 // - What to improve is saved with the call report.
+// The call report: Claude first if there is a key. If that fails (busy, no credit, today's limit), the other AIs get a turn,
+// unless the backup AI is set to None.
+async function writeReport({ transcript, stats }) {
+  const o = { settings: aiSettings(), transcript, stats }; const ai = anyAi();
+  if (!store.hasKey('anthropic')) return claude.report({ ...o, apiKey: '', ai });
+  try { return await claude.report({ ...o, apiKey: store.getKey('anthropic') }); }
+  catch (e) { if (!settings.backupModel || !ai.models.length) throw e; return claude.report({ ...o, apiKey: '', ai }).catch(() => { throw e; }); }
+}
 // The AIs this person has a key for, best first, for jobs that normally use Claude.
 function anyAi() {
   const keys = aiKeys(); const cat = liveCatalog();
@@ -884,9 +891,10 @@ async function askAnswer(source, line = '') {
   if (used) { const sorted = repeat.freshFirst(notes, used.list); notes.splice(0, notes.length, ...sorted); perf.log('answer.fresh', { used: used.list.length, shown: (call.told || []).length }); }
   const said = settings.avoidRepeats === false ? '' : alreadySaid(call);
   const openers = call.openers || [];
+  const task = shorter ? claude.shorterTask(call.lastAnswer) : regen ? claude.regenTask(call.shown || []) : points && !expand ? claude.POINTS_TASK : '';
   const { head, body } = claude.answer({
     keys, settings: liveSettings(), transcript, notes, signal: ctrl.signal, said, used: used ? used.text : '', expand, followUp: fu, openers, question: heard,
-    task: shorter ? claude.shorterTask(call.lastAnswer) : regen ? claude.regenTask(call.shown || []) : points && !expand ? claude.POINTS_TASK : '',
+    task,
     onHead: (t) => { mark(); headText += t; both('answer', { state: 'head', text: t }); },
     onBody: (t) => { mark(); bodyText += t; both('answer', { state: 'body', text: t }); },
   });
@@ -895,8 +903,9 @@ async function askAnswer(source, line = '') {
   if (ctrl.signal.aborted) { if (!call) both('answer', { state: 'clear' }); return; }
   if (call && call.answering === ctrl) call.answering = null;
 
-  if (h.status === 'rejected' && b.status === 'rejected') {
-    const reason = claude.friendlyError(h.reason);
+  // Failed with nothing on screen: the backups get a turn. With no headline (the usual setting), only the body can fail.
+  if (b.status === 'rejected' && (h.status === 'rejected' || !(headText + bodyText).trim())) {
+    const reason = claude.friendlyError(h.reason || b.reason);
     // 1. Try backups for the whole answer: your backup AI first, then any other AI you have a key for.
     //    If one is busy or out of credit, the next one gets a turn.
     const cat = liveCatalog();
@@ -907,7 +916,7 @@ async function askAnswer(source, line = '') {
       both('answer', { state: 'backup', model: bm, reason });
       let all = '';
       try {
-        await claude.answerWith({ keys, settings: liveSettings(), model: bm, transcript, notes, signal: ctrl.signal, said, used: used ? used.text : '', followUp: fu, openers, onText: (t) => {
+        await claude.answerWith({ keys, settings: liveSettings(), model: bm, task: expand ? claude.EXPAND_TASK : task, transcript, notes, signal: ctrl.signal, said, used: used ? used.text : '', followUp: fu, openers, onText: (t) => {
           mark(); const before = all; all += t;
           if (settings.hideHeadline) { const b = t.replace(/\n+/g, ' '); bodyText += b; both('answer', { state: 'body', text: b }); return; } // no headline: all one answer
           // Line 1 is the headline, the rest is the script.
@@ -1827,7 +1836,7 @@ function setupIPC() {
     if (best) { settings = store.saveSettings({ bestLines: best }); both('settings', settings); }
     // Count filler words in this try, for free, on this laptop.
     const counter = new WordCounter(settings.fillerWords); counter.add(transcript);
-    return { result: { ...r, fillers: counter.snapshot().filler, learnedNow, fixed, firstTry: !prev }, state: ivState() };
+    return { result: { ...r, model: r.model ? writerName(r.model) : '', fillers: counter.snapshot().filler, learnedNow, fixed, firstTry: !prev }, state: ivState() };
   }));
   ipcMain.handle('iv:followUp', (_e, ivId, text) => {
     const [q] = interviews.addQuestions(ivId, [text], 'followup', { own: true });
@@ -1990,8 +1999,8 @@ function setupIPC() {
   ipcMain.handle('calls:analyze', wrap(async (_e, id) => analyzeCall(readCall(id).f)));
   // The report failed when the call ended (the AI was busy): write it again from the saved transcript.
   ipcMain.handle('calls:report', wrap(async (_e, id) => {
-    const { f, r } = readCall(id); const ai = store.hasKey('anthropic') ? null : anyAi();
-    const text = await claude.report({ apiKey: store.getKey('anthropic'), settings: aiSettings(), transcript: r.transcript, stats: r.stats || {}, ai }).catch((e) => { throw Object.assign(new Error(claude.friendlyError(e)), { plain: true }); });
+    const { f, r } = readCall(id);
+    const text = await writeReport({ transcript: r.transcript, stats: r.stats || {} }).catch((e) => { throw Object.assign(new Error(claude.friendlyError(e)), { plain: true }); });
     fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, 'utf8')), report: text }, null, 2)); return { report: text };
   }));
   // A call report and its transcript as a PDF.

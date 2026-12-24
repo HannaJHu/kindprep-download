@@ -368,8 +368,8 @@ const FULL_TASK = `Write ME's answer in two parts.
 Line 1: the HEADLINE, at most 12 words, the direct answer or key fact.
 Then a blank line, then 2 to 4 spoken sentences (about 40 to 80 words) with the how, the why and a concrete detail.
 All in ME's voice. No labels, no quotes, no markdown.`;
-function answerWith({ keys, settings, model, transcript, notes = [], onText, signal, onCost, said = '', used = '', followUp = null, openers = [] }) {
-  return streamAny({ keys, settings, model, maxTokens: 450, notes, transcript, task: FULL_TASK, onText, signal, onCost, said, used, followUp, openers });
+function answerWith({ keys, settings, model, transcript, notes = [], onText, signal, onCost, said = '', used = '', followUp = null, openers = [], task = '' }) {
+  return streamAny({ keys, settings, model, maxTokens: task === EXPAND_TASK ? 900 : 450, notes, transcript, task: task || FULL_TASK, onText, signal, onCost, said, used, followUp, openers });
 }
 
 // ---------- number guard ----------
@@ -551,7 +551,7 @@ ${transcript}` }],
   return text(res);
 }
 
-module.exports = { REPORT_RULES, POINTS_TASK, shorterTask, regenTask, voiceRules, fieldOf, userTurn, FOLLOWUP_TASK, HONEST_RESULTS, prepTask, parseFollowUps, prepFollowUps, openerOf,
+module.exports = { EXPAND_TASK, REPORT_RULES, POINTS_TASK, shorterTask, regenTask, voiceRules, fieldOf, userTurn, FOLLOWUP_TASK, HONEST_RESULTS, prepTask, parseFollowUps, prepFollowUps, openerOf,
   answer, answerWith, styleText, coach, isQuestionLLM, report, draftFactSheet, keyTermsFrom, nameTermsFrom,
   uncheckedNumbers, fallbackLine, friendlyError, systemBlocks, usage, track,
 };

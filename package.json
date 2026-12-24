@@ -1,6 +1,6 @@
 {
   "name": "kindprep-beta",
-  "version": "1.0.21",
+  "version": "1.0.22",
   "description": "Live AI call assistant: answers on top of your call, plus a live speaking coach.",
   "main": "src/main/main.js",
   "private": true,

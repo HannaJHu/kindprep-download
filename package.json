@@ -1,0 +1,91 @@
+{
+  "name": "kindprep",
+  "version": "1.0.18",
+  "description": "Live AI call assistant: answers on top of your call, plus a live speaking coach.",
+  "main": "src/main/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --win"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "adm-zip": "^0.6.1",
+    "electron-updater": "^6.8.11",
+    "minisearch": "^7.2.0",
+    "sherpa-onnx-node": "^2.0.3",
+    "unpdf": "^2.2.3",
+    "ws": "^8.18.0"
+  },
+  "optionalDependencies": {
+    "uiohook-napi": "^1.5.5"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.recordmee.app",
+    "productName": "Kindprep",
+    "files": [
+      "src/**/*",
+      "build/icon.*",
+      "package.json",
+      "LICENSE",
+      "THIRD_PARTY.md"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "artifactName": "Kindprep-Setup-${version}.${ext}"
+    },
+    "asarUnpack": [
+      "node_modules/sherpa-onnx-*/**",
+      "src/main/localstt.js",
+      "src/main/localstt-host.js",
+      "src/main/helperpath.js",
+      "src/main/hook-host.js",
+      "src/main/hookwatch.js",
+      "src/main/library-host.js",
+      "src/main/libindex.js",
+      "node_modules/minisearch/**",
+      "node_modules/uiohook-napi/**",
+      "node_modules/node-gyp-build/**"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "HannaJHu",
+        "repo": "kindprep-download",
+        "releaseType": "release"
+      }
+    ],
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Kindprep",
+      "deleteAppDataOnUninstall": false
+    },
+    "npmRebuild": false,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    }
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HannaJHu/kindprep-download.git"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "7.8.6"
+    }
+  }
+}

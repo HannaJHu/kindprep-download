@@ -1,0 +1,64 @@
+name: Build early version
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+permissions: {}
+concurrency: { group: release, cancel-in-progress: false }
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    permissions: { contents: read }
+    outputs: { version: '${{ steps.v.outputs.version }}', isnew: '${{ steps.v.outputs.isnew }}' }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: 22, package-manager-cache: false }
+      - id: v
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V=$(node -p "require('./package.json').version"); echo "version=$V" >> "$GITHUB_OUTPUT"
+          LAST=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' | sed 's/^v//' | sort -V | tail -1)
+          if [ "$V" != "$LAST" ] && [ "$(printf '%s\n%s\n' "$LAST" "$V" | sort -V | tail -1)" = "$V" ]; then N=true; else N=false; echo "::notice::$V is not newer than $LAST, so nothing is released."; fi
+          echo "isnew=$N" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: npm test
+      - run: npx --no-install electron-builder --win --publish never
+      - name: Open the built app and check that it really starts
+        shell: pwsh
+        run: |
+          $log = "$env:APPDATA\Kindprep\logs\perf.log"
+          Remove-Item $log -ErrorAction SilentlyContinue
+          $p = Start-Process "dist\win-unpacked\Kindprep.exe" -PassThru
+          Start-Sleep 30
+          if ($p.HasExited) { throw "Kindprep closed by itself" }
+          $t = Get-Content $log -Raw
+          Write-Host $t
+          foreach ($want in 'app.start', 'keys.hook mode=helper') { if (-not $t.Contains($want)) { throw "Missing in the start log: $want" } }
+          Get-Process Kindprep -ErrorAction SilentlyContinue | Stop-Process -Force
+      - run: cp "dist/Kindprep-Setup-${{ steps.v.outputs.version }}.exe" dist/Kindprep-Setup.exe
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: installer
+          path: |
+            dist/Kindprep-Setup*.exe
+            dist/Kindprep-Setup-*.exe.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: build
+    if: needs.build.outputs.isnew == 'true'
+    runs-on: ubuntu-latest
+    permissions: { contents: write, id-token: write, attestations: write }
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with: { name: installer, path: out }
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with: { subject-path: 'out/*.exe' }
+      - env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', V: '${{ needs.build.outputs.version }}' }
+        run: gh release create "v$V" out/* --target "$GITHUB_SHA" --prerelease --title "Kindprep $V" --notes "Early version. Testers get it after it is sent to everyone."

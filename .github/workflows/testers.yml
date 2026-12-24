@@ -1,0 +1,20 @@
+name: Send to testers
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: 'Version to send, like 1.0.17', required: true }
+      pull_back: { description: 'A bad version to take away (optional)', required: false }
+permissions: {}
+concurrency: { group: release, cancel-in-progress: false }
+jobs:
+  send:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', GOOD: '${{ inputs.version }}', BAD: '${{ inputs.pull_back }}' }
+        run: |
+          for v in "$GOOD" ${BAD:+"$BAD"}; do [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $v"; exit 1; }; done
+          gh release view "v$GOOD" --json assets --jq '.assets[].name' | grep -qx latest.yml
+          gh release edit "v$GOOD" --prerelease=false --latest
+          if [ -n "$BAD" ]; then gh release edit "v$BAD" --prerelease; fi

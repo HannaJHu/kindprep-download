@@ -1,0 +1,31 @@
+/* The floating buttons window: Get answer and Answer about screen, side by side, plus a little room for their shadow. */
+:root { --btn: 44px; --fade: .3; --margin: 10px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+body { padding: var(--margin); display: inline-block; }
+#btns { display: inline-flex; align-items: center; gap: 8px; }
+#btns.dragging button { cursor: grabbing; }
+[hidden] { display: none !important; }
+
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0; cursor: pointer; touch-action: none;
+  color: #fff; font: 700 14px/1 "Segoe UI", system-ui, sans-serif; border: 1px solid rgba(255,255,255,.4); transition: opacity .2s, background .15s; }
+#ask { width: var(--btn); height: var(--btn); border-radius: 50%; background: rgba(30,30,40,.8); opacity: var(--fade); }
+#ask:hover, #ask.busy { opacity: 1; }
+#ask.busy span { display: inline-block; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* The pill: a clear "Get answer" you can click over any app during a call */
+#ask.pill { width: auto; height: auto; border-radius: 999px; padding: 9px 16px; white-space: nowrap;
+  background: rgba(37, 127, 123, .94); border-color: rgba(255,255,255,.55); opacity: max(var(--fade), .85); box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+#ask.pill:hover { background: rgba(29, 105, 101, 1); opacity: 1; }
+#ask.pill.busy span { animation: none; }
+#ask.pill.busy { background: rgba(32, 63, 67, .95); }
+
+/* Answer about screen: the same pill shape, a calm dark blue so the two never look alike */
+#scr { border-radius: 999px; padding: 9px 14px 9px 12px; white-space: nowrap; background: rgba(36, 58, 104, .94); border-color: rgba(255,255,255,.55);
+  opacity: max(var(--fade), .85); box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+#scr:hover { background: rgba(28, 46, 86, 1); opacity: 1; }
+#scr.busy { background: rgba(30, 38, 58, .96); opacity: 1; }
+#scr.roundstyle { height: var(--btn); padding: 0 12px; font-size: 13px; }
+#scr .mon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

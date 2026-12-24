@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const L = require('./libindex');
 
-let dir = ''; // %APPDATA%\Kindprep\library
+let dir = ''; // %APPDATA%\Kindprep Beta\library
 let cur = null; // { ms, p }: the index searches use now (the old one keeps working while a new one builds)
 let running = false; let again = false; let lastSearch = 0; let saveTimer = null;
 let quietMs = 60000; // no search for this long = not in a call: safe to save

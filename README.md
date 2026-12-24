@@ -4,25 +4,27 @@ Kindprep is a Windows app that helps you get ready for interviews and feel calm 
 
 **This is a beta.** It is free, and it can have bugs. Thank you for testing it.
 
+![The Home page, with the short setup list](docs/img/home.png)
+
 ## Download
 
-**[Download Kindprep for Windows](https://github.com/HannaJHu/kindprep-download/releases/latest/download/Kindprep-Setup.exe)**
+**[Download Kindprep Beta for Windows](https://github.com/HannaJHu/kindprep-download/releases/latest/download/Kindprep-Setup.exe)**
 
 You need Windows 10 or 11.
 
 1. Open the file you downloaded.
 2. Windows may say "Windows protected your PC". This shows because the app is new and not signed yet. Click **More info**, then **Run anyway**. Only do this if you got the file from this page.
-3. Kindprep opens and walks you through setup. It takes about 10 minutes.
+3. Kindprep opens and walks you through setup. It takes about 10 minutes. Later, type **Kindprep Beta** in Windows search to open it.
 
 New versions install by themselves when you close the app.
 
 ## What you need
 
-- **One AI key.** Groq is free to start. Claude writes the best answers and costs about 1 cent each. You pay the AI company, never Kindprep. The app stops at $2 a day unless you change that.
+- **One AI key.** Groq is free to start. Claude writes the best answers and costs about 1 cent each. You pay the AI company, never Kindprep. At $2 a day the app stops using paid AIs until tomorrow, unless you change that.
 - **Speech-to-text.** Deepgram gives new accounts $200 of free credit. You can also use the free one that runs on your laptop.
 - **Headphones**, so your mic does not pick up the other person.
 
-The setup guide has a link for each one.
+The setup guide has a link for each one. The free choices, Groq and the speech-to-text on your laptop, are enough to start.
 
 ## Your privacy
 
@@ -31,6 +33,18 @@ Kindprep has no server and no accounts. Your calls and notes stay on your laptop
 ## Use it fairly
 
 Tell everyone on a call before you use Kindprep, and only go on if they agree. In some places, such as California, that is the law. Many employers and schools do not allow live AI help. If you are not sure, only use it to practice.
+
+## Try this first
+
+1. Finish the setup guide.
+2. Open **Practice out loud** and answer one question.
+3. Read the one thing to fix, and try again.
+
+For a practice call you need another person, like a friend on Zoom.
+
+## Tell us how it went
+
+Good or bad, it helps. [Fill in this short form](https://github.com/HannaJHu/kindprep-download/issues/new?template=story.yml). You need a free GitHub account, and what you write is public. If a friend sent you Kindprep, you can also just tell them.
 
 ## Found a problem?
 

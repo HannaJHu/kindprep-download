@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const { app, BrowserWindow, ipcMain, screen, session, desktopCapturer, dialog, shell, clipboard, nativeImage, globalShortcut } = require('electron');
 const os = require('os');
-const { migrateUserData } = require('./migrate-user-data');
+const { userDataDir } = require('./migrate-user-data');
 const wipe = require('./wipe');
 // The installed app only ever talks to the real services: a computer-wide setting for another AI tool must not send her
 // keys and words to a different server.
@@ -78,7 +78,7 @@ const both = (ch, data) => {
 function createWindows() {
   const webPreferences = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false, spellcheck: false };
 
-  panel = new BrowserWindow({ width: 1000, height: 760, title: 'Kindprep', backgroundColor: '#0f1115',
+  panel = new BrowserWindow({ width: 1000, height: 760, title: 'Kindprep Beta', backgroundColor: '#0f1115',
     icon: path.join(__dirname, '../../build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), webPreferences });
   panel.removeMenu();
   panel.loadFile(path.join(__dirname, '../renderer/panel.html'));
@@ -157,7 +157,9 @@ function spend() {
   const dgMin = settings.sttEngine === 'local' ? 0 : (call.streams.me?.seconds || 0) / 60 + (call.streams.them?.seconds || 0) / 60;
   return ai - call.usdAtStart + dgMin * costPerMinute;
 }
-const overCap = () => settings.dailyCapUSD > 0 && spend() >= settings.dailyCapUSD;
+const liveSpeech = () => (!call || settings.sttEngine === 'local' ? 0 : ((call.streams.me?.seconds || 0) + (call.streams.them?.seconds || 0)) / 60 * costPerMinute);
+spending.setLimit({ cap: () => settings?.dailyCapUSD || 0, live: liveSpeech });
+const overCap = () => spending.over(); // the limit is for the whole day, not one call
 
 // The main window starts the mic and their audio itself, at the same time as this (see panel.js), so nothing here waits for it.
 function startCall() {
@@ -255,10 +257,11 @@ async function stopCall() {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file, JSON.stringify(record, null, 2));
   let text = '';
-  if (settings.coachReport && store.hasKey('anthropic')) {
+  const ai = store.hasKey('anthropic') ? null : anyAi();
+  if (settings.coachReport && (!ai || ai.models.length)) {
     send(panel, 'report', { loading: true });
-    try { text = await claude.report({ apiKey: store.getKey('anthropic'), settings: aiSettings(), transcript, stats }); }
-    catch (e) { text = `Could not make the report: ${e.message}`; }
+    try { text = await claude.report({ apiKey: store.getKey('anthropic'), settings: aiSettings(), transcript, stats, ai }); }
+    catch (e) { text = `Could not make the report. ${claude.friendlyError(e)}`; }
   }
   // Re-read first: you may have renamed the call (or guessed speakers) while the report was being written.
   let saved = record; try { saved = { ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { /* keep record */ }
@@ -330,6 +333,12 @@ async function preflight() {
 // - Lasting style patterns become style notes.
 // - The questions they asked (with your answer, cleaned of filler words) and likely next questions go to the interview.
 // - What to improve is saved with the call report.
+// The AIs this person has a key for, best first, for jobs that normally use Claude.
+function anyAi() {
+  const keys = aiKeys(); const cat = liveCatalog();
+  return { keys, geminiKind: settings.geminiKind, models: [cat.gemini?.models[0], cat.openai?.models[0], cat.groq?.models[0]].filter((m) => m && keys[providers.providerOf(m)]) };
+}
+
 async function analyzeCall(file) {
   const r = JSON.parse(fs.readFileSync(file, 'utf8'));
   // The interview picked for this call (real or practice). "Just practice, any bank": no interview gets its questions.
@@ -736,7 +745,7 @@ async function askAnswer(source, line = '') {
   // An answer she asked for brings back captions hidden by the Stop and hide key. Automatic ones don't.
   if (ov && ov.panicHidden && !/^auto/.test(String(source || ''))) ov.panic();
   if (!call) { both('answer', { state: 'error', text: 'Start a call first.' }); return; }
-  if (overCap()) { both('answer', { state: 'error', clearMatch: true, text: 'Spend limit reached for this call. Raise it in Settings.' }); return; }
+  if (overCap()) { both('answer', { state: 'error', clearMatch: true, text: spending.LIMIT }); return; }
   if (/^auto/.test(String(source || '')) && screenBusy()) return; // a screen answer she asked for is still coming
 
   // You tapped, so the question just ended. Close it now instead of waiting for the speech engine's pause.
@@ -1105,7 +1114,7 @@ function setupIPC() {
     }
     return out;
   };
-  const writerName = (m) => providers.label(m).replace(/\s*\(.*\)$/, '');
+  const writerName = (m) => (providers.providerOf(m) === 'groq' ? 'Groq (free)' : providers.label(m).replace(/\s*\(.*\)$/, ''));
   // Money-saving switch: pick the AIs for live answers by how you want to spend.
   //   cheapest: free AIs first (Groq, then Gemini).  balanced: Claude Haiku.  best: Claude Sonnet.
   // Whatever runs out of credit, the backup AI answers instead.
@@ -1487,6 +1496,7 @@ function setupIPC() {
     if (image && image.file && vision.PICTURE_NAME.test(image.file) && !image.data) {
       try { image = { mime: vision.mimeOf(image.file), data: fs.readFileSync(path.join(picturesDir(), image.file)).toString('base64') }; } catch { return { ok: false, error: 'This picture is missing.' }; }
     }
+    if (care.inTrouble(note)) return { ok: false, error: care.HELP };
     if (!goodImage(image)) return { ok: false, error: 'Pick a picture first (PNG, JPG, WEBP or GIF, up to 10 MB).' };
     diagramCtl?.abort(); const ctl = new AbortController(); diagramCtl = ctl;
     const timer = setTimeout(() => ctl.abort(), 90000);
@@ -1509,7 +1519,8 @@ function setupIPC() {
   async function screenGo(ivId, question, mode = 'answer', from = 'button', { heardFrom = 'typed' } = {}) {
     if (ov && ov.panicHidden && mode !== 'hold' && from !== 'auto') ov.panic(); // an answer she asked for shows in the captions, so bring them back
     if (!settings.screenHelp) return { ok: false, error: 'Turn on Screen help first.' };
-    if ((call || from === 'auto') && overCap()) return { ok: false, error: 'Spend limit reached. Raise it in Settings, Spending.' };
+    if (overCap()) return { ok: false, error: spending.LIMIT };
+    if (care.inTrouble(question)) return { ok: false, error: care.HELP };
     const t0 = Date.now(); const tell = (x) => send(panel, 'screenhelp', x);
     let ctl = null;
     try {
@@ -1748,9 +1759,9 @@ function setupIPC() {
     const iv = interviews.get(ivId); if (!iv) throw new Error('Pick an interview first.');
     const todo = iv.questions.filter((q) => !q.answer?.approved && (!q.draft || q.draft.fromCall)); // her call words are not a prepared answer (saved in q.callAnswer)
     const stories = interviews.data.stories.filter((s) => s.kept !== false);
-    let done = 0; let model = ''; let lastErr = null; const spent0 = spending.summary().total;
+    let done = 0; let model = ''; let lastErr = null;
     for (const q of todo) {
-      if (settings.dailyCapUSD > 0 && spending.summary().total - spent0 >= settings.dailyCapUSD) { lastErr = new Error('Spend limit reached.'); break; }
+      if (overCap()) { lastErr = Object.assign(new Error(spending.LIMIT), { plain: true }); break; }
       send(panel, 'prep', { done, total: todo.length, text: q.text });
       const notes = await library.searchAsync(q.text, { limit: 6, maxChars: 7000 }, { timeoutMs: 3000 });
       try {
@@ -1831,6 +1842,7 @@ function setupIPC() {
     const history = (Array.isArray(opts.history) ? opts.history : []).slice(-3).map((h) => ({ q: String(h?.q || '').slice(0, 300), a: String(h?.a || '').slice(0, 2000) }));
     const n = Math.max(0, Number(opts.n) || 0);
     const last = history[history.length - 1];
+    if ([opts.said, ...history.map((h) => h.a)].some(care.inTrouble)) return { ok: false, error: care.HELP };
     const tip = last && last.a ? interviewAI.drillTip(last.q, last.a) : '';
     if (opts.tipOnly) return { ok: true, followUp: '', tip, model: '' };
     try {
@@ -1855,6 +1867,7 @@ function setupIPC() {
   ipcMain.handle('ai:catalog', () => ({ catalog: liveCatalog(), version: require('../../package.json').version }));
   ipcMain.handle('ai:refreshModels', async () => { await refreshModels(); return liveCatalog(); });
   ipcMain.handle('arena:run', async (_e, question, models) => {
+    if (care.inTrouble(question)) { send(panel, 'status', { care: care.HELP }); return { ok: false, error: care.HELP }; }
     const keys = aiKeys(); const notes = await library.searchAsync(question, {}, { timeoutMs: 1500 });
     const transcript = `THEM: ${question}`; const sources = sourcesFor(notes, transcript);
     await Promise.all(models.map(async (model) => {
@@ -2072,7 +2085,7 @@ If the snippets don't answer the question, say so plainly and say what they do m
     await readMyFiles();
     return { files: filesList(), skipped };
   });
-  // Your own page photos. Copied into %APPDATA%\Kindprep\photos, so they stay on this laptop only.
+  // Your own page photos. Copied into %APPDATA%\Kindprep Beta\photos, so they stay on this laptop only.
   const PHOTO_SLOTS = ['home', 'practice', 'live', 'questions', 'stories', 'learned', 'facts', 'settings', 'background', 'celebrate', 'cheer1', 'cheer2', 'cheer3'];
   const MOVING = (slot) => slot === 'celebrate' || /^cheer/.test(slot); // GIFs allowed
   const photoDir = () => path.join(app.getPath('userData'), 'photos');
@@ -2217,17 +2230,20 @@ If the snippets don't answer the question, say so plainly and say what they do m
 
   // ---------- My facts: draft a fact sheet from your library ----------
   ipcMain.handle('facts:draft', async () => {
-    const apiKey = store.getKey('anthropic');
-    if (!apiKey) return { ok: false, error: 'Add your Claude API key in Settings first.' };
+    const apiKey = store.getKey('anthropic'); const ai = apiKey ? null : anyAi();
+    if (!apiKey && !ai.models.length) return { ok: false, error: 'Add an AI key in Settings first. Groq is free to start.' };
     let budget = 300000; const sources = [];
     for (const d of library.docsForPack()) {
       if (budget <= 0) break;
       const t = d.text.slice(0, Math.min(20000, budget)); budget -= t.length;
       sources.push({ title: d.title, text: t });
     }
-    const docs = store.knowledgeBlocks();
-    if (!sources.length && !docs.length) return { ok: false, error: 'Import your Claude chats or add files first, so there is something to read.' };
-    try { return { ok: true, text: await claude.draftFactSheet({ apiKey, settings, sources, docs }) }; }
+    const docs = store.knowledgeBlocks(); const fileTexts = [];
+    if (settings.resumeText) fileTexts.push({ title: 'Resume', text: settings.resumeText.slice(0, 20000) });
+    if (!apiKey) for (const d of docs) try { fileTexts.push({ title: d.title, text: (d.source.type === 'text' ? d.source.data : await fileText(d.title, Buffer.from(d.source.data, 'base64')) || '').slice(0, 20000) }); } catch { /* skip a file that can't be read */ }
+    if (apiKey && settings.resumeText) sources.unshift(fileTexts[0]);
+    if (!sources.length && !docs.length && !fileTexts.length) return { ok: false, error: 'Import your Claude chats or add files first, so there is something to read.' };
+    try { return { ok: true, text: await claude.draftFactSheet({ apiKey, settings, sources, docs, ai, fileTexts }) }; }
     catch (e) { return { ok: false, error: claude.friendlyError(e) }; }
   });
   ipcMain.on('trigger', () => askAnswer('button'));
@@ -2265,12 +2281,11 @@ If the snippets don't answer the question, say so plainly and say what they do m
   ipcMain.handle('diag:copy', () => { const text = diagnostics(); clipboard.writeText(text); return text; });
 }
 
-// The app id stays com.recordmee.app so updates replace the existing install.
-// Copy old files once, before app ready or any module reads userData; keep RecordMee as a backup.
+// Its own app id and its own folder, so it never touches another Kindprep app on the same laptop.
 wipe.wipeIfAsked(app.getPath('appData')); // only after Delete all my data
-app.setPath('userData', migrateUserData(app.getPath('appData')));
+app.setPath('userData', userDataDir(app.getPath('appData')));
 
-if (process.platform === 'win32') app.setAppUserModelId('com.recordmee.app'); // Keep the taskbar id aligned with the update identity.
+if (process.platform === 'win32') app.setAppUserModelId('com.kindprep.beta');
 
 // Only one copy of the app. A second double-click shows the first window instead of a second overlay.
 const firstCopy = app.requestSingleInstanceLock();
@@ -2285,15 +2300,26 @@ app.on('web-contents-created', (_e, wc) => {
 
 app.whenReady().then(() => {
   if (!firstCopy) return;
-  settings = store.getSettings();
-  library = new Library(path.join(app.getPath('userData'), 'library'));
-  interviews = new Interviews(app.getPath('userData'));
+  require('electron').session.defaultSession.setSpellCheckerEnabled(false); // no spelling list is fetched from Google
+  try {
+    settings = store.getSettings();
+    library = new Library(path.join(app.getPath('userData'), 'library'));
+    interviews = new Interviews(app.getPath('userData'));
+    attachments = new Attachments(app.getPath('userData'));
+    spending.init(app.getPath('userData'));
+  } catch (e) {
+    if (!e.unreadable) {
+      dialog.showErrorBox('Kindprep could not start', `Something is wrong with a saved file. Your files were not deleted.\n\n${String(e.message || e).slice(0, 300)}\n\nPlease report this on the Kindprep Beta GitHub page.`);
+      app.exit(1); return;
+    }
+    // Another program is holding a saved file. Stop here: starting empty could save over it.
+    dialog.showErrorBox('Kindprep can\'t open your saved work yet', 'Another program is using the files, like antivirus or a backup app. Your work is safe. Wait a minute, then open Kindprep again.');
+    app.exit(1); return;
+  }
   setTimeout(() => { try { wipe.sweepPictures(app.getPath('userData')); } catch { /* next time */ } }, 20000);
   interviews.setFacts(settings.factSheet); // her project words fix misheard words in questions
   interviews.setWords(settings.myWords); // and so do My words
-  attachments = new Attachments(app.getPath('userData'));
   readMyFiles().catch(() => {});
-  spending.init(app.getPath('userData'));
   app.on('before-quit', () => spending.flush());
   setupLoopback();
   perf.init(app.getPath('userData'));

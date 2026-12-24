@@ -1,40 +1,32 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { migrateUserData } = require('../src/main/migrate-user-data');
+const fs = require('fs'); const os = require('os'); const path = require('path');
+const { userDataDir } = require('../src/main/migrate-user-data');
+const { readSaved } = require('../src/main/safefile');
+const { Interviews } = require('../src/main/interviews');
+const { Attachments } = require('../src/main/attachments');
+const pkg = require('../package.json');
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kp-data-'));
 
-// These RecordMee paths are deliberate fixtures for the 1.0.1-to-1.0.2 data migration.
-test('copies the old app data into Kindprep and keeps the backup', (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kindprep-migration-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const oldData = path.join(root, 'RecordMee');
-  fs.mkdirSync(path.join(oldData, 'nested'), { recursive: true });
-  fs.writeFileSync(path.join(oldData, 'nested', 'settings.json'), '{"saved":true}');
-  fs.writeFileSync(path.join(oldData, 'keys.json'), 'encrypted key bytes');
-
-  const selected = migrateUserData(root);
-  assert.equal(selected, path.join(root, 'Kindprep'));
-  assert.equal(fs.readFileSync(path.join(selected, 'nested', 'settings.json'), 'utf8'), '{"saved":true}');
-  assert.equal(fs.readFileSync(path.join(selected, 'keys.json'), 'utf8'), 'encrypted key bytes');
-  assert.equal(fs.existsSync(path.join(oldData, 'keys.json')), true);
+test('the beta is its own app, with its own folder and its own updates', () => {
+  assert.equal(userDataDir('/x'), path.join('/x', 'Kindprep Beta'));
+  assert.equal(pkg.build.appId, 'com.kindprep.beta'); assert.equal(pkg.build.productName, 'Kindprep Beta');
+  assert.equal(pkg.build.publish[0].repo, 'kindprep-download'); assert.equal(pkg.name, 'kindprep-beta');
+  const main = fs.readFileSync(path.join(__dirname, '../src/main/main.js'), 'utf8');
+  assert.match(main, /setAppUserModelId\('com\.kindprep\.beta'\)/); assert.doesNotMatch(main, /recordmee/i);
 });
-
-test('keeps using the old folder if copying fails', (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kindprep-migration-fail-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  fs.mkdirSync(path.join(root, 'RecordMee'));
-  const io = { ...fs, existsSync: fs.existsSync, cpSync() { throw new Error('copy failed'); } };
-  assert.equal(migrateUserData(root, io), path.join(root, 'RecordMee'));
+test('a locked file is waited for, and never taken for empty', () => {
+  const d = tmp(); const f = path.join(d, 'interviews.json'); fs.writeFileSync(f, '{"interviews":[{"id":"a","company":"Acme","questions":[]}]}');
+  const real = fs.readFileSync; let blocked = 2;
+  fs.readFileSync = (p, ...a) => { if (p === f && blocked-- > 0) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); return real(p, ...a); };
+  try {
+    assert.equal(new Interviews(d).data.interviews[0].company, 'Acme'); // free again after two tries
+    blocked = 1e9;
+    assert.throws(() => readSaved(f, { tries: 2, waitMs: 1 }), (e) => e.unreadable === true);
+  } finally { fs.readFileSync = real; }
+  assert.match(fs.readFileSync(f, 'utf8'), /Acme/); assert.equal(readSaved(path.join(d, 'none.json')), null);
 });
-
-test('uses existing Kindprep data without overwriting it', (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kindprep-migration-existing-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  fs.mkdirSync(path.join(root, 'RecordMee'));
-  fs.mkdirSync(path.join(root, 'Kindprep'));
-  fs.writeFileSync(path.join(root, 'Kindprep', 'current.txt'), 'new');
-  assert.equal(migrateUserData(root), path.join(root, 'Kindprep'));
-  assert.equal(fs.existsSync(path.join(root, 'Kindprep', 'current.txt')), true);
+test('a damaged list of attached files is kept as a copy', () => {
+  const d = tmp(); fs.writeFileSync(path.join(d, 'attachments.json'), '{broken'); const a = new Attachments(d); a.save();
+  const copy = fs.readdirSync(d).find((x) => /attachments\.json\.damaged-/.test(x)); assert.ok(copy); assert.equal(fs.readFileSync(path.join(d, copy), 'utf8'), '{broken');
 });

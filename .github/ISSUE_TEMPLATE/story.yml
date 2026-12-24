@@ -1,0 +1,35 @@
+name: Tell us how it went
+description: What helped, what didn't, and whether we may quote you
+title: "How it went"
+body:
+  - type: markdown
+    attributes:
+      value: This page is public. Leave out names, companies, and anything private.
+  - type: textarea
+    id: used
+    attributes:
+      label: What did you use Kindprep for?
+      placeholder: Practicing for a hospital internship interview
+    validations:
+      required: true
+  - type: textarea
+    id: helped
+    attributes:
+      label: What helped you most?
+  - type: textarea
+    id: hard
+    attributes:
+      label: What was confusing, or didn't work?
+    validations:
+      required: true
+  - type: dropdown
+    id: quote
+    attributes:
+      label: May we quote you on the Kindprep website?
+      description: We only quote people who say yes here, and we never change your words.
+      options:
+        - "No"
+        - Yes, without my name
+        - Yes, with my GitHub name
+    validations:
+      required: true

@@ -225,11 +225,13 @@
   }
 
   // ---------- answering out loud ----------
+  let waitAgain = null;
   const meter = (speaker, level) => { if (speaker === 'me') $('ivMeter').style.setProperty('--lv', `${Math.round(level * 100)}%`); };
   $('ivRec').addEventListener('click', async () => {
     if (starting) return; // a second click while the mic is still starting
     if (!recording) {
       const q = question(); if (!q || drillStarting) return;
+      waitAgain?.(); // a new try takes the place of one waiting for feedback
       cancelTake(); speechSynthesis.cancel(); hideDrill();
       starting = true; $('ivRec').textContent = 'Starting your mic...'; const myNav = nav;
       try {
@@ -257,7 +259,16 @@
       return;
     }
     $('ivLive').textContent = 'Coaching your answer...';
-    const r = await api.iv.grade(setId, q.id, text, seconds);
+    let r = await api.iv.grade(setId, q.id, text, seconds);
+    // The AI was busy: her words stay on the page, with a button to ask again.
+    while (!r.ok && nav === myNav) {
+      warn(r.error);
+      $('ivLive').innerHTML = `<b>What you said</b> <span>${esc(text)}</span> <button type="button" class="ghost small" id="ivAgain">Get feedback again</button>`;
+      await new Promise((go) => { $('ivAgain').addEventListener('click', go); waitAgain = go; });
+      waitAgain = null; if (nav !== myNav || recording || starting) return;
+      warn(''); $('ivLive').textContent = 'Coaching your answer...';
+      r = await api.iv.grade(setId, q.id, text, seconds);
+    }
     if (nav !== myNav) { if (r.ok) render(r.state); return; } // she moved on: the try is saved, its feedback is not shown over another question
     $('ivLive').textContent = '';
     if (!r.ok) { warn(r.error); return; }
@@ -845,7 +856,7 @@
     if (cur.status === 'rejected') steps.push('<span class="rstep">Didn\'t get it</span>');
     $('ivRoundState').innerHTML = steps.join('<span class="rarrow" aria-hidden="true">→</span>');
     $('ivRound').querySelectorAll('[data-outcome]').forEach((b) => { b.hidden = done && b.dataset.outcome !== cur.status; b.classList.toggle('on', done ? b.dataset.outcome === cur.status : false); b.disabled = done; });
-    $('ivRound').classList.toggle('closed', done);
+    $('ivRound').classList.toggle('closed', done); $('ivRoundAsk').textContent = done ? 'Result' : 'After this round, mark how it went';
     $('ivUndo').textContent = done ? 'Change result' : 'Undo last';
     $('ivUndo').hidden = !rounds.length;
     if (pickFor !== cur.id) $('ivNextPick').hidden = true; // the picker belongs to the interview you opened it on

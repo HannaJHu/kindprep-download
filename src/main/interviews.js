@@ -1,6 +1,7 @@
 // Interview prep data: your interviews, their questions, your stories, kept answers and practice tries.
-// Saved as one file in %APPDATA%\Kindprep\interviews.json. Fields are only ever added, never removed.
+// Saved as one file in %APPDATA%\Kindprep Beta\interviews.json. Fields are only ever added, never removed.
 const fs = require('fs');
+const { readSaved } = require('./safefile');
 const path = require('path');
 const { normalize, questionKind, companyNames, vocabFrom, FAMILY, COMPANY_QUESTIONS } = require('./qmatch');
 const { matchVocab } = require('./mywords');
@@ -112,9 +113,10 @@ class Interviews {
 
   load() {
     const empty = { interviews: [], stories: [], activeInterview: '', drills: {} };
-    if (!fs.existsSync(this.file)) return empty;
+    const text = readSaved(this.file, { keep: false }); // throws if the file is locked, so it is never taken for empty
+    if (text === null) return empty;
     try {
-      const raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      const raw = JSON.parse(text);
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('not an object');
       const data = { ...empty, ...raw };
       // A hand-edited or half-synced file: lists that are missing or not lists get empty ones, so nothing crashes.

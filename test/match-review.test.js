@@ -102,11 +102,11 @@ test('final review: "instead of SpaceX" in a SpaceX call is about another compan
   assert.equal(a.matchAnswer('why do you want to intern here instead of spacex').question.text, 'Why ASP?');
 });
 
-const FACT = `Name: Arina Wu. I study Electrical Engineering at State University, class of 2027. Skills: Python, MATLAB, SolidWorks, Ansys Maxwell, Altium Designer, Arduino, LTspice, Fusion 360, Excel.
-On SolarXite I lead the Levitation team and designed the Halbach array magnets. I did FEA in Ansys and ran Thermal tests.
-I was an RA in campus housing. I am in the Society of Women Engineers and the Startup Center at NSU. I founded Lumora, a Startup for Electrolysis devices.
-I interned at Northwind Medical on the Quality team and worked with Medical Device Design Controls, Testing, Verification and Validation. Favorite classes: Circuits, Signals and Systems, Electromagnetics, Embedded Systems.
-I like Hiking, Photography, Leadership, Teamwork, Communication, Problem Solving, Time Management. Hackathon winner at a campus hackathon. Pitch Competition finalist at the campus Innovation Center.`;
+const FACT = `Name: Sam Lee. I study Mechatronics at Lakeside College. Skills: Python, MATLAB, SolidWorks, Ansys Maxwell, Designer tools, Arduino, Excel.
+On SolarXite I tested the Halbach array magnets and ran Thermal tests and Design reviews.
+I was a Tutor in the campus Library and a member of the Robotics Society. I Lead a chess club for Women and Engineers.
+I worked at a bike shop on the Quality desk with Design Controls, Testing, Verification and Validation. Favorite classes: Circuits, Signals and Systems, Statistics.
+I like Baking, Leadership, Teamwork, Communication, Problem Solving, Time Management.`;
 test('final review: a big fact sheet does not change her words, and the audit still passes with it', () => {
   const ivs = build(); ivs.setFacts(FACT); const ctx = ivs.matchCtx();
   for (const w of ['designer', 'controls', 'engineers', 'testing', 'systems', 'leadership', 'problem', 'design']) assert.ok(!ctx.vocab.has(w), w);

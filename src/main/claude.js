@@ -23,6 +23,7 @@ const usage = { usd: 0, calls: 0 };
 
 function getClient(apiKey) {
   if (!apiKey) throw new Error('Add your Claude API key in Settings first.');
+  require('./spending').check();
   if (!client || clientKey !== apiKey) { client = new Anthropic({ apiKey, maxRetries: 1 }); clientKey = apiKey; }
   return client;
 }
@@ -403,11 +404,7 @@ function fallbackLine(question, factSheet, notes = []) {
 }
 
 // ---------- fact sheet draft ----------
-async function draftFactSheet({ apiKey, settings, sources, docs = [] }) {
-  const model = claudeOnly(settings.smartModel, 'claude-sonnet-5-5');
-  const content = [...docs, { type: 'text', text: `SOURCES FROM ME'S LIBRARY:\n\n${sources.map((s) => `=== ${s.title} ===\n${s.text}`).join('\n\n')}
-
-Write ME's one-page FACT SHEET from the sources above and the attached files. It is used live in interviews and sales calls.
+const DRAFT_RULES = `Write ME's one-page FACT SHEET from the sources above and the attached files. It is used live in interviews and sales calls.
 Use these sections, with short bullet lines:
 About me (2-3 lines)
 Projects (for each one: what it is, my role, what I did, exact numbers and results, tools and parts, a problem I solved, what I learned)
@@ -417,13 +414,29 @@ Sales product facts (only if the sources have a product, prices or specs)
 Key terms (one comma-separated line of technical words, project names, part names and tools a speech-to-text engine might mishear)
 
 Rules: use only facts from the sources. Copy every number exactly. Never guess. Put [check] next to anything unclear.
-Write in plain words. No intro or closing text.` }];
+Write in plain words. No intro or closing text.`;
+const sourceText = (sources) => `SOURCES FROM ME'S LIBRARY:\n\n${sources.map((s) => `=== ${s.title} ===\n${s.text}`).join('\n\n')}`;
+// ai: { keys, models, geminiKind } for people without a Claude key: tries each AI they do have. fileTexts: the attached files as plain text.
+async function draftFactSheet({ apiKey, settings, sources, docs = [], ai = null, fileTexts = [] }) {
+  if (!apiKey) return otherAi(ai, (short, free) => ({ maxTokens: 3000, system: 'You write clear, honest fact sheets.',
+    user: `${sourceText([...fileTexts, ...sources]).slice(0, free ? (short ? 9000 : 20000) : (short ? 30000 : 120000))}\n\n${DRAFT_RULES}` }));
+  const model = claudeOnly(settings.smartModel, 'claude-sonnet-5-5');
+  const content = [...docs, { type: 'text', text: `${sourceText(sources)}\n\n${DRAFT_RULES}` }];
   const stream = getClient(apiKey).messages.stream({
     model, max_tokens: 6000, output_config: { effort: 'medium' }, messages: [{ role: 'user', content }],
   });
   const final = await stream.finalMessage();
   track(model, final.usage);
   return text(final).trim();
+}
+// Tries each AI in turn, first with the full text and then a shorter one (free plans refuse long texts).
+async function otherAi({ keys = {}, models = [], geminiKind } = {}, make) {
+  let last = new Error('Add an AI key in Settings first. Groq is free to start.');
+  for (const model of models) for (const short of [false, true]) {
+    try { return (await providers.stream({ model, keys, geminiKind, timeoutMs: 45000, ...make(short, providers.providerOf(model) === 'groq') })).text.trim(); }
+    catch (e) { last = e; if (e.plain) throw e; if (/401|403|invalid.*key/i.test(e.message)) break; }
+  }
+  throw last;
 }
 
 // Pulls the "Key terms" line out of a fact sheet, for the speech-to-text engine.
@@ -514,7 +527,16 @@ Summary, Questions they asked, How you did, Filler words, Best lines you said (c
 Action items, Follow-up email draft (in your own voice, as you would write it).
 Under "Questions they asked", list each question plainly, with no notes in brackets after it.
 Use short, simple sentences. Be honest and specific.`;
-async function report({ apiKey, settings, transcript, stats }) {
+async function report({ apiKey, settings, transcript, stats, ai = null }) {
+  if (!apiKey) return otherAi(ai, (short, free) => {
+    const words = String(transcript).split(/ +/); const max = free ? (short ? 1500 : 4000) : (short ? 5000 : 30000); const cut = words.length > max;
+    return { maxTokens: 1500, system: systemBlocks(settings)[0].text, user: `The call is over. Write a short after-call report for ME. ${REPORT_RULES}
+
+Word stats: ${JSON.stringify(stats)}
+
+${cut ? 'The call was long, so this is only its last part. Say so in the Summary.' : 'Full transcript:'}
+${cut ? words.slice(-max).join(' ') : transcript}` };
+  });
   const model = claudeOnly(settings.smartModel, 'claude-sonnet-5-5');
   const res = await getClient(apiKey).messages.create({
     model, max_tokens: 1500, ...fast(model), system: systemBlocks(settings),

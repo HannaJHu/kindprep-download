@@ -2,7 +2,7 @@ name: Send to testers
 on:
   workflow_dispatch:
     inputs:
-      version: { description: 'Version to send, like 1.0.17', required: true }
+      version: { description: 'Version to send, like 1.0.20', required: true }
       pull_back: { description: 'A bad version to take away (optional)', required: false }
 permissions: {}
 concurrency: { group: release, cancel-in-progress: false }
@@ -15,8 +15,8 @@ jobs:
       - env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', GOOD: '${{ inputs.version }}', BAD: '${{ inputs.pull_back }}' }
         run: |
           for v in "$GOOD" ${BAD:+"$BAD"}; do [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $v"; exit 1; }; done
-          # 1.0.19 only moves the owner's laptop back to its own page. It must never reach testers.
-          if [ "$GOOD" = "1.0.19" ]; then echo "1.0.19 is not for testers."; exit 1; fi
+          # Versions before 1.0.20 were the owner's own app. They must never reach testers.
+          if [ "$(printf '%s\n1.0.20\n' "$GOOD" | sort -V | head -1)" != "1.0.20" ]; then echo "Only 1.0.20 and newer are for testers."; exit 1; fi
           gh release view "v$GOOD" --json assets --jq '.assets[].name' | grep -qx latest.yml
           gh release edit "v$GOOD" --prerelease=false --latest
           if [ -n "$BAD" ]; then gh release edit "v$BAD" --prerelease; fi

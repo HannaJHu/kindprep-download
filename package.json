@@ -1,6 +1,6 @@
 {
-  "name": "kindprep",
-  "version": "1.0.19",
+  "name": "kindprep-beta",
+  "version": "1.0.20",
   "description": "Live AI call assistant: answers on top of your call, plus a live speaking coach.",
   "main": "src/main/main.js",
   "private": true,
@@ -26,14 +26,15 @@
     "electron-builder": "^26.18.0"
   },
   "build": {
-    "appId": "com.recordmee.app",
-    "productName": "Kindprep",
+    "appId": "com.kindprep.beta",
+    "productName": "Kindprep Beta",
     "files": [
       "src/**/*",
       "build/icon.*",
       "package.json",
       "LICENSE",
-      "THIRD_PARTY.md"
+      "THIRD_PARTY.md",
+      "licenses/**/*"
     ],
     "win": {
       "target": "nsis",
@@ -57,7 +58,7 @@
       {
         "provider": "github",
         "owner": "HannaJHu",
-        "repo": "Kindprep",
+        "repo": "kindprep-download",
         "releaseType": "release"
       }
     ],
@@ -66,7 +67,7 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Kindprep",
+      "shortcutName": "Kindprep Beta",
       "deleteAppDataOnUninstall": false
     },
     "npmRebuild": false,

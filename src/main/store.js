@@ -1,6 +1,7 @@
 // Settings and secret keys, saved in the app's user-data folder.
 // Keys are encrypted with Electron safeStorage (Windows DPAPI).
 const fs = require('fs');
+const { readSaved, remember, keepDamaged } = require('./safefile');
 const path = require('path');
 const { app, safeStorage } = require('electron');
 const { keepOldRules } = require('./swaps');
@@ -48,7 +49,7 @@ const DEFAULTS = {
   wordSwaps: '',                  // 1.0.9: one swap per line, like "team captain -> team lead"; applied to every answer on screen
   myWords: [],                     // My words (0.9): her names and terms, for speech-to-text, question matching and the AI
   backupModel: 'gemini-3.8-flash', // takes over when the main AIs fail or run out of credit
-  photos: {},                      // { slot: file name } your own page photos, kept in %APPDATA%\\Kindprep\\photos
+  photos: {},                      // { slot: file name } your own page photos, kept in %APPDATA%\\Kindprep Beta\\photos
   styleNotes: [],
   bestLines: [],                   // [{ q, line, at }] your best sentence from each practice, copied by every AI                  // [{ id, text, from, at }] what practice taught the app about how you talk
   resumeText: '',                  // your resume, pasted, for Resume roast
@@ -98,15 +99,16 @@ const settingsFile = () => path.join(dir(), 'settings.json');
 const keysFile = () => path.join(dir(), 'keys.json');
 
 function readJSON(file, fallback) {
-  if (!fs.existsSync(file)) return fallback;
+  const text = readSaved(file); // throws if the file is locked, so it is never taken for empty
+  if (text === null) return fallback;
   try {
-    const v = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const v = JSON.parse(text);
     // A file that reads as "null", a list or plain text (a bad sync or hand edit) is damaged too: never crash on it.
     if (v && typeof v === 'object' && !Array.isArray(v)) return v;
     throw new Error('not an object');
   } catch {
     // Damaged file: keep a copy so nothing you typed is lost, then carry on with the defaults.
-    try { fs.copyFileSync(file, `${file}.damaged-${Date.now()}`); } catch { /* ignore */ }
+    keepDamaged(file);
     return fallback;
   }
 }
@@ -117,6 +119,7 @@ function writeSafe(file, text) {
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, text);
   fs.renameSync(tmp, file);
+  remember(file, text);
 }
 
 function getSettings() {

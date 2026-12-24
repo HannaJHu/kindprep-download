@@ -56,7 +56,7 @@ function flashSaved(btn, text = 'Saved ✓') {
 window.SaveBtn = SaveBtn; window.flashSaved = flashSaved;
 
 // ---------- your page photos ----------
-// Each page's banner can show your own photo. The bytes come from %APPDATA%\Kindprep\photos through the main process.
+// Each page's banner can show your own photo. The bytes come from %APPDATA%\Kindprep Beta\photos through the main process.
 const PHOTO_SLOTS = [['celebrate', 'Celebration', 'Your own GIF or video. Plays when you move on.'], ['home', 'Home'], ['practice', 'Practice'], ['questions', 'Inside an interview'], ['stories', 'My stories'],
   ['learned', 'What the app learned'], ['facts', 'My facts'], ['settings', 'Settings'], ['background', 'Whole app background', 'Soft and blurred.']];
 const photoUrls = {}; let photoKey = '';
@@ -229,7 +229,7 @@ document.querySelectorAll('#sidenav button[data-tab]').forEach((b) => b.addEvent
 $('ivBack').addEventListener('click', () => showTab('interviews'));
 function showTab(name) {
   name = ALIAS[name] || name; if (!PAGES[name]) name = 'home';
-  const pg = PAGES[name]; const sec = pg.sec || name; page = name;
+  const pg = PAGES[name]; const sec = pg.sec || name; const moved = page !== name; page = name;
   if (sec === 'interview' && window.IV && window.IV.leaveNew) window.IV.leaveNew();
   if (sec === 'live') renderBrief();
   const navOn = document.querySelector(`#sidenav button[data-tab="${name}"]:not([hidden])`) ? name : (pg.nav || pg.group || name); // its own sidebar button if it has one
@@ -246,7 +246,9 @@ function showTab(name) {
   $('pageTabs').querySelectorAll('[data-page]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.page)));
   $('pageTabs').hidden = !groupPages.length;
   const desc = DESC[pg.group || name] || ''; $('pageDesc').textContent = desc; $('pageDesc').hidden = !desc;
-  if (warnGo) warn(warnMsg, warnGo); // the setup banner hides on Settings itself
+  // A one-time message (like a failed download) ends when she goes to another page. What is missing for setup stays.
+  if (moved && warnMsg && warnMsg !== warnSetup && !document.body.classList.contains('incall')) warn(warnSetup, warnSetup ? 'settings' : '');
+  else if (warnGo) warn(warnMsg, warnGo, warnForce); // the setup banner hides on Settings itself
   if (name !== 'practice' && window.IV && window.IV.leavePractice) window.IV.leavePractice(); // no mic left on in the background
   if (pg.sub && window.IV) window.IV.sub(pg.sub);
   if (name === 'interviews' && window.IV) window.IV.reload();
@@ -258,15 +260,15 @@ function showTab(name) {
 }
 
 // The banner at the top. Setup problems get a button that goes to Settings; it hides while you're on Settings.
-let warnMsg = ''; let warnGo = '';
-function warn(msg, go = '') {
+let warnMsg = ''; let warnGo = ''; let warnForce = false; let warnSetup = '';
+function warn(msg, go = '', force = false) { // force: show it on Settings too (she was just sent there because of it)
   if (!go && /in Settings/.test(msg || '')) go = 'settings'; // every "in Settings" message gets the button
   warnMsg = msg || ''; warnGo = go;
-  const onSettings = page === 'settings' && go === 'settings';
+  const onSettings = !force && page === 'settings' && go === 'settings'; warnForce = force;
   // On Home, the setup checklist already says what is missing: no second yellow note about it.
   const setupShown = page === 'home' && go === 'settings' && $('setupCard') && !$('setupCard').hidden;
   $('warn').hidden = !warnMsg || onSettings || setupShown;
-  $('warn').innerHTML = warnMsg ? `<span>${esc(warnMsg)}</span>${go ? '<button class="ghost small" id="warnGo">Go to Settings</button>' : ''}` : '';
+  $('warn').innerHTML = warnMsg ? `<span>${esc(warnMsg)}</span>${go && !force ? '<button class="ghost small" id="warnGo">Go to Settings</button>' : ''}` : '';
   if (go && $('warnGo')) $('warnGo').addEventListener('click', () => showTab(go));
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -497,8 +499,9 @@ $('setSearch').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $(
 let savedSec = 'general'; try { savedSec = localStorage.getItem('rmSetSec') || 'general'; } catch { /* ignore */ }
 setSection(savedSec);
 // "Go to Settings" for a missing key opens the Keys section.
-$('warn').addEventListener('click', (e) => { if (e.target.id === 'warnGo' && /key/i.test(warnMsg)) setSection('keys'); });
-$('readiness').addEventListener('click', (e) => { if (e.target.closest('[data-go="settings"]')) setSection('keys'); });
+$('warn').addEventListener('click', (e) => { if (e.target.id === 'warnGo') { if (/can't hear calls|speech model/i.test(warnMsg)) setSection('calls'); else if (/key/i.test(warnMsg)) setSection('keys'); } });
+$('readiness').addEventListener('click', (e) => { const b = e.target.closest('[data-go="settings"]'); if (b) setSection(b.dataset.sec || 'keys'); });
+$('keysLocal').addEventListener('click', () => setSection('calls'));
 // The Codex logo's color comes from a gradient with a fixed id. The same logo also sits in hidden menus,
 // and a gradient inside a hidden copy paints nothing, so the logo looked like an empty square. Give it its own id.
 document.querySelectorAll('#tab-settings [data-logo="codex"] svg').forEach((svg, i) => {
@@ -538,13 +541,15 @@ async function refreshKeys() {
   keysLoaded = true;
   const h = await api.keyHints();
   const tag = (name, need) => (k[name] ? `(saved: ${h[name]})` : need ? '(needed)' : '(optional)');
-  $('kA').textContent = tag('anthropic', true); $('kD').textContent = tag('deepgram', S ? S.sttEngine === 'deepgram' : true);
-  $('kG').textContent = tag('gemini'); $('kO').textContent = tag('openai'); $('kQ').textContent = tag('groq');
+  const anyKey = Boolean(k.anthropic || k.gemini || k.openai || k.groq);
+  $('kA').textContent = tag('anthropic'); $('kD').textContent = tag('deepgram', S ? S.sttEngine === 'deepgram' : true);
+  $('kG').textContent = tag('gemini'); $('kO').textContent = tag('openai'); $('kQ').textContent = k.groq || anyKey ? tag('groq') : '(free, start here)';
   document.querySelectorAll('[data-keydel]').forEach((b) => { b.hidden = !k[b.dataset.keydel]; });
   if (S && Object.keys(CATALOG).length) renderArenaPicks();
   refreshHome();
   const needDg = S && S.sttEngine === 'deepgram' && !k.deepgram;
-  warn(!(k.anthropic || k.gemini || k.openai || k.groq) ? 'Add an AI key in Settings to start.' : needDg ? 'Add your Deepgram key, or switch speech-to-text to "On this laptop (free)" in Settings.' : '', 'settings');
+  warnSetup = !anyKey ? 'Add an AI key in Settings to start. Groq is free.' : needDg ? 'Kindprep can\'t hear calls yet. Add a Deepgram key, or use the free one on this laptop, in Settings.' : '';
+  warn(warnSetup, 'settings');
 }
 // Save keys: on when a key box has something in it. The boxes empty after saving (keys are never shown again).
 document.querySelectorAll('[data-keydel]').forEach((b) => b.addEventListener('click', async (e) => {
@@ -559,6 +564,9 @@ const keysBtn = SaveBtn($('saveKeys'), { read: () => KEY_BOXES.map(([, id]) => $
       const r = await api.setKey(name, v);
       if (!r.ok) bad = r.error || 'Could not save key.'; else $(id).value = '';
     }
+    // The AI picked for answers has no key, but another one does: use that one.
+    const st = await api.keyStatus(); const has = (m) => m === 'codex' || st[keyName[providerOf(m)]];
+    if (S && ![S.smartModel, S.fastModel].every(has) && (st.anthropic || st.groq || st.gemini || st.openai)) await api.setAiPlan('cheapest');
     await refreshKeys(); if (bad) throw new Error(bad); // wait first: refreshKeys clears the message bar
   } });
 keysBtn.reset('');
@@ -693,8 +701,11 @@ async function beginCall() {
     if (cancelled()) { if (r.ok) await api.stopCall(); return; } // she clicked Cancel meanwhile: never open the mic again
     if (!r.ok) {
       Capture.stop(); setLive(false);
-      warn(r.error); if (/key|Settings|model/i.test(r.error || '')) showTab('settings'); return;
+      const fix = /key|Settings|model/i.test(r.error || '');
+      if (fix) { showTab('settings'); setSection(/speech|Deepgram/i.test(r.error) ? 'calls' : 'keys'); }
+      warn(`The call didn't start. ${r.error}`, fix ? 'settings' : '', fix); return;
     }
+    if (page === 'home') showTab('live'); // the call shows here
     warn(r.warning || '');
     interim.me = null; interim.them = null; // lines from the last call are gone
     $('transcript').innerHTML = '';
@@ -980,7 +991,7 @@ async function showCall(id) {
   $('callTitle').textContent = c.title; ['callRename', 'callPdfBtn', 'callAnalyzeBtn'].forEach((x) => { $(x).hidden = false; }); $('callRenameRow').hidden = true;
   renderAnalysis(c.analysis); renderOutcome(c); renderKind(c);
   $('report').classList.toggle('muted', !c.report);
-  $('report').innerHTML = c.report ? window.mdLite(c.report) : '<p>No report for this call. Turn on "After-call report" in Settings to get one next time.</p>';
+  $('report').innerHTML = c.report ? window.mdLite(c.report) : '<p>No report for this call. Reports need an AI key, and "After-call report" turned on in Settings.</p>';
   $('callMeta').textContent = `${callWhen(c.startedAt)} · ${String(c.transcript).split(/\s+/).filter(Boolean).length.toLocaleString()} words`;
   $('callTranscriptBox').hidden = !c.transcript;
   renderTranscript();
@@ -1244,25 +1255,28 @@ async function modelState() {
   $('dlModel').hidden = m.ready || !S || S.sttEngine !== 'local';
   $('modelState').hidden = !S || S.sttEngine !== 'local';
 }
-$('dlModel').addEventListener('click', async () => {
+async function getModel() { // also used by the setup guide
   $('dlModel').disabled = true;
+  if (warnMsg.startsWith('The speech download')) warn('');
   const r = await api.downloadModel();
-  $('dlModel').disabled = false;
-  if (!r.ok) warn(`Model download failed: ${r.error}`);
-  modelState();
-});
+  $('dlModel').disabled = false; await modelState();
+  if (!r.ok) warn(`The speech download stopped. ${r.error} Try again in Settings, Calls and audio.`, 'settings', page === 'settings');
+  else refreshKeys(); // an old message about it goes away
+  return r;
+}
+$('dlModel').addEventListener('click', getModel);
 modelState();
 
 // ---------- my facts ----------
 
 $('draftFacts').addEventListener('click', async () => {
-  if ($('factSheet').value.trim() && !confirm('Replace what is in the box with a new draft? (It is not saved until you click Save.)')) return;
+  if ($('factSheet').value.trim() && !confirm('Replace what is in the box with a new draft?')) return;
   $('draftFacts').disabled = true; $('factsState').textContent = 'Reading your library. This takes about 30 to 60 seconds...';
   const r = await api.draftFacts();
   $('draftFacts').disabled = false;
   if (!r.ok) { $('factsState').textContent = ''; warn(r.error); return; }
   progOk($('draftFacts')); $('factSheet').value = r.text; SB.facts.update();
-  $('factsState').textContent = 'Draft ready. Check every number, then click Save.';
+  $('factsState').textContent = 'Draft ready. Check every number.';
 });
 
 // ---------- my voice ----------
@@ -1514,8 +1528,8 @@ function readiness() {
   if (!status) return [];
   return [
     { ok: status.ai, title: 'AI key', text: status.ai ? 'The AI that writes your answers is ready.' : 'Add the key for the AI that writes answers.', tab: 'settings' },
-    { ok: status.speech, title: 'Speech-to-text', text: S.sttEngine !== 'deepgram' ? 'Free speech-to-text on this laptop.' : status.speech ? 'Deepgram hears the call.' : 'Add a Deepgram key, or switch to free speech-to-text in Settings.', tab: 'settings' },
-    { ok: status.facts, title: 'Fact sheet', text: 'Your projects, numbers and products. The most important step.', tab: 'facts' },
+    { ok: status.speech, title: 'Speech-to-text', text: S.sttEngine !== 'deepgram' ? 'Free speech-to-text on this laptop.' : status.speech ? 'Deepgram hears the call.' : 'Use the free one on this laptop, or add a Deepgram key.', tab: 'settings', sec: 'calls' },
+    { ok: status.facts, title: 'Fact sheet', text: 'Your school, jobs and results. The most important step.', tab: 'facts' },
     { ok: status.voice, title: 'Your voice', text: `${(S.voiceSamples || []).length} of 3 sample answers recorded.`, tab: 'voice' },
     { ok: (CAT.chats || []).length > 0, title: 'Your Claude chats', text: (CAT.chats || []).length ? `${CAT.chats.length} chats imported.` : 'Bring in your Claude chats so answers can use your notes. Claude emails you a download link.', tab: 'library', optional: true },
     { ok: PRACTICED > 0 || Object.keys(S.arenaWins || {}).length > 0, title: 'Practice one question', text: 'Answer a question out loud and get one thing to fix.', tab: 'practice', optional: true },
@@ -1536,7 +1550,7 @@ function refreshHome() {
   const show = needed ? items : items.filter((x) => !x.ok);
   $('readiness').innerHTML = (needed ? '' : `<p class="muted setupdone">Everything you need is set up.${show.length ? ' These are extra.' : ''}</p>`) + show.map((x, i) => `<div class="step ${x.ok ? 'ok' : x.optional ? '' : 'todo'}"><span class="icon">${x.ok ? '✓' : i + 1}</span>
     <span class="grow"><b>${esc(x.title)}${x.optional ? ' <span class="muted small">(optional)</span>' : ''}</b><span class="muted small">${esc(x.text)}</span></span>
-    ${x.ok ? '' : `<button class="ghost" data-go="${x.tab}">${x.tab === 'practice' ? 'Practice' : 'Set up'}</button>`}</div>`).join('');
+    ${x.ok ? '' : `<button class="ghost" data-go="${x.tab}"${x.sec ? ` data-sec="${x.sec}"` : ''}>${x.tab === 'practice' ? 'Practice' : 'Set up'}</button>`}</div>`).join('');
   $('readiness').querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.go)));
   const status = NavStatus.readiness(S, KEYS, CATALOG, keysLoaded);
   if (!status) return;
@@ -1623,7 +1637,7 @@ api.onArena((a) => {
 });
 
 // Shared with the setup guide (guide.js).
-window.RM = { save, showTab, showCatalog, refreshKeys, refreshHome, warn, get S() { return S; }, get KEYS() { return KEYS; } };
+window.RM = { getModel, save, showTab, showCatalog, refreshKeys, refreshHome, warn, get S() { return S; }, get KEYS() { return KEYS; } };
 
 // ---------- test my keys ----------
 $('testKeys').addEventListener('click', async () => {
@@ -1709,7 +1723,7 @@ async function refreshHomeExtras() {
     const p = iv.progress[x.id] || {};
     return `<div class="up"><span class="bar2"></span><span class="ava">${esc(x.company[0] || '?')}</span>
       <span class="grow"><div class="t" title="${esc(x.company)}">${esc(shortCompany(x.company))}${x.role ? `, ${esc(x.role)}` : ''}${badge(x)}</div><div class="s">${x.when ? `${esc(new Date(x.when).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ` : ''}${esc(window.shortStage(x.stage, iv.stages))} · ${p.kept || 0} of ${p.questions || 0} answers ready${p.tries ? ` · ${p.tries} practice ${p.tries === 1 ? 'try' : 'tries'}` : ''}</div></span>
-      ${upMode === 'past' ? '' : `<button class="${isToday(x.when) ? 'primary' : 'ghost'}" data-join="${x.id}" title="Same as Start call, with this interview already picked">Join call</button>`}<button class="ghost" data-open="${x.id}">${upMode === 'past' ? 'Review' : 'Practice'}</button></div>`;
+      ${upMode === 'past' ? '' : `<button class="${isToday(x.when) ? 'primary' : 'ghost'}" data-join="${x.id}" title="Same as Start call, with this interview already picked. Open Zoom or Teams yourself.">Start listening</button>`}<button class="ghost" data-open="${x.id}">${upMode === 'past' ? 'Review' : 'Practice'}</button></div>`;
   }).join('') : asks ? '' : `<p class="muted">${upMode === 'past' ? 'No finished interviews yet. Ones you mark done, or whose date has passed, show here.' : iv.interviews.some((x) => !x.general) ? 'Nothing coming up. Click "+ New interview" to start preparing.' : 'No interviews yet. Click "+ New interview" to start preparing.'}</p>`);
   $('upList').querySelectorAll('[data-result]').forEach((b) => b.addEventListener('click', async () => { await api.iv.setActive(b.dataset.result); window.IV && await window.IV.reload(b.dataset.result); showTab('questions'); }));
   $('upList').querySelectorAll('[data-join]').forEach((b) => b.addEventListener('click', () => window.IV && window.IV.joinCall(b.dataset.join)));

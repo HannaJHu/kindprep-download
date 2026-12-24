@@ -8,6 +8,8 @@
 
   const keyField = (id, label, placeholder) => `<label>${label}<input id="${id}" type="password" placeholder="${placeholder}"></label>`;
   const link = (url, text) => `<button type="button" class="linkbtn" data-go="${url}">${text}</button>`;
+  // What is still missing, in plain words.
+  const left = () => { const S = window.RM.S || {}; const k = window.RM.KEYS || {}; return [!hasAi() && 'an AI key', S.sttEngine === 'deepgram' && !k.deepgram && 'speech-to-text', (S.factSheet || '').trim().length < 200 && 'more about you in My facts'].filter(Boolean); };
   const hasAi = () => { const k = window.RM.KEYS || {}; return Boolean(k.anthropic || k.groq || k.gemini || k.openai); };
   // Returns true when saved, false when it could not be saved, and null when the box was empty.
   async function saveKey(name, inputId, msgId) {
@@ -46,7 +48,7 @@
           ${keyField('gKeyO', 'OpenAI API key', 'sk-...')}
         </details>
         <p id="gMsgA" class="muted" role="status">${hasAi() ? 'You already saved a key.' : ''}</p>
-        <p class="muted small">Kindprep stops at $2 a day unless you change that in Settings.</p>`,
+        <p class="muted small">At $2 a day, Kindprep stops using paid AIs until tomorrow. You can change that in Settings. These are estimates, so also check your bill on each company's site.</p>`,
       after: () => { $('gKind').value = window.RM.S?.geminiKind || 'studio'; },
       next: async () => {
         await window.RM.save({ geminiKind: $('gKind').value });
@@ -71,7 +73,14 @@
       html: () => `<p class="lead">Speech-to-text turns voices into words. Deepgram hears best, and new accounts get $200 of free credit.</p>
         <ol><li>Sign up at Deepgram. ${link('https://console.deepgram.com', 'Open Deepgram')}</li><li>Click <b>API Keys</b>, create one, and copy it.</li><li>Paste it here.</li></ol>
         ${keyField('gKeyD', 'Deepgram key', 'Paste your Deepgram key')}<p id="gMsgD" class="muted" role="status">${window.RM.KEYS.deepgram ? 'Already saved.' : ''}</p>
-        <p class="muted small">Want it free and private? Click Skip for now. Then open Settings, Calls and audio, and pick On this laptop (310 MB, one time).</p>`,
+        <p><b>No Deepgram? Use the free one.</b> It runs on this laptop, so the sound never leaves it. It hears a little less well and needs one 310 MB download.</p>
+        <div class="row"><button id="gLocal" type="button" class="ghost">Use the free one on this laptop</button></div><p id="gMsgL" class="muted" role="status">${window.RM.S?.sttEngine === 'local' ? 'You picked the free one.' : ''}</p>`,
+      after: () => $('gLocal').addEventListener('click', async () => {
+        $('gLocal').disabled = true; $('gMsgL').className = 'muted'; $('gMsgL').textContent = 'Downloading. This can take a few minutes. You can click Next while it runs.';
+        await window.RM.save({ sttEngine: 'local' });
+        const r = await window.RM.getModel(); const m = $('gMsgL'); if (!m) return; // she is on another step by now
+        $('gLocal').disabled = false; m.className = r.ok ? 'ok-msg' : 'warn-msg'; m.textContent = r.ok ? 'Ready. Kindprep can hear you.' : `The download stopped. ${r.error} Click the button to try again.`;
+      }),
       next: async () => {
         const r = await saveKey('deepgram', 'gKeyD', 'gMsgD'); if (r === false) return false;
         if (r) {
@@ -106,34 +115,38 @@
       next: async () => true,
     },
     {
-      title: 'Your fact sheet',
-      html: () => `<p class="lead">This is the most important step. It holds your projects, exact numbers and products. The AI never guesses a number that isn't here.</p>
-        <ol><li>Open <b>My facts</b>.</li><li>Click <b>Draft it from my files and chats</b>. It reads your chats and files (a few cents).</li>
-        <li>Fix any wrong numbers. Your changes save by themselves. If you see <b>Save now</b>, click it.</li></ol>`,
+      title: 'Your facts',
+      html: () => `<p class="lead">This is the most important step. Answers are built from what you write here. Always check names and numbers before you say them.</p>
+        <label>Paste your resume, or type a few lines about you<textarea id="gFacts" rows="8" placeholder="Where I study or work, jobs I had, things I did, and any numbers"></textarea></label>
+        <p class="muted small">You can add more later in <b>My facts</b>. It can also write a draft from your files and chats.</p>`,
+      after: () => { $('gFacts').value = window.RM.S?.factSheet || ''; },
+      next: async () => { if ($('gFacts').value.trim() !== (window.RM.S?.factSheet || '').trim()) await window.RM.save({ factSheet: $('gFacts').value.trim() }); return true; },
+    },
+    {
+      title: 'Teach it your voice (later is fine)',
+      html: () => `<p class="lead">Record 3 short answers, and what Kindprep writes will sound like you.</p>
+        <p>You do this on the <b>My voice</b> page. Open it now, or do it any time from the menu on the left.</p>
+        <div class="row"><button id="gVoice" type="button" class="ghost">Open My voice now</button></div>
+        <p class="muted small">To come back here, click <b>Setup guide</b> at the bottom of the menu.</p>`,
+      after: () => $('gVoice').addEventListener('click', () => { dlg.close(); window.RM.showTab('voice'); }),
       next: async () => true,
     },
     {
-      title: 'Teach it your voice',
-      html: () => `<p class="lead">So answers sound like you, not a robot.</p>
-        <ol><li>Open <b>My voice</b>.</li><li>Pick a question and click <b>Start recording</b>.</li>
-        <li>Answer out loud like in a real interview. Then save it. Do 3 of these.</li></ol>`,
-      next: async () => true,
-    },
-    {
-      title: "You're ready",
-      html: () => `<p class="lead">Here's how to use it on a call.</p>
-        <ol><li>Put on <b>headphones</b>.</li><li>Click <b>Start call</b>. Pick which interview this is, and if it is real or practice.</li>
-        <li>When they ask something, tap <b>Right Ctrl</b> or click the <b>Get answer</b> button on your screen. It makes no sound. You can also click any line in the Live call transcript to answer it.</li>
-        <li>Your answer shows in the captions, a few lines at a time. Yellow wavy numbers mean "double check".</li>
-        <li>Before a real call, share your screen in a test Zoom. Make sure the captions don't show. Share a <b>window</b>, not your whole screen.</li></ol>
-        <p class="muted small">Home shows what's still left to set up.</p>`,
+      title: () => (left().length ? 'Almost ready' : "You're ready"),
+      html: () => `${left().length ? `<p class="lead">Still to do. ${left().map((x) => `<b>${x}</b>`).join(', ')}. Click Back to do it now, or find it later on Home.</p>` : ''}
+        <p><b>Practice alone.</b> Open <b>Practice out loud</b>, answer a question out loud, and get one thing to fix. Start here.</p>
+        <p><b>On a call.</b> You need another person, like a friend on Zoom.</p>
+        <ol><li>Tell everyone you use Kindprep, and check that the rules allow it.</li><li>Put on <b>headphones</b> and click <b>Start call</b>.</li>
+        <li>When they ask something, tap <b>Right Ctrl</b> or click <b>Get answer</b> on your screen. Your answer shows as captions.</li>
+        <li>Yellow wavy numbers mean "double check this".</li></ol>
+        <p class="muted small">The captions are left out when you share your screen. You can change that in Settings, Captions.</p>`,
       next: async () => { await window.RM.save({ setupDone: true }); return true; },
     },
   ];
 
   function render() {
     const s = STEPS[step];
-    body.innerHTML = `<h2>${s.title}</h2>${s.html()}`;
+    body.innerHTML = `<h2>${typeof s.title === 'function' ? s.title() : s.title}</h2>${s.html()}`;
     s.after?.();
     body.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => api.openLink(b.dataset.go)));
     $('gBack').hidden = !step; // no empty slot on step 1

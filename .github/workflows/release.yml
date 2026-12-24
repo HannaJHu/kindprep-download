@@ -28,18 +28,33 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npx --no-install electron-builder --win --publish never
-      - name: Open the built app and check that it really starts
+      - name: Install it like a tester would, open it, then install again on top and check that saved work stays
         shell: pwsh
         run: |
-          $log = "$env:APPDATA\Kindprep\logs\perf.log"
-          Remove-Item $log -ErrorAction SilentlyContinue
-          $p = Start-Process "dist\win-unpacked\Kindprep.exe" -PassThru
-          Start-Sleep 30
-          if ($p.HasExited) { throw "Kindprep closed by itself" }
-          $t = Get-Content $log -Raw
-          Write-Host $t
-          foreach ($want in 'app.start', 'keys.hook mode=helper') { if (-not $t.Contains($want)) { throw "Missing in the start log: $want" } }
-          Get-Process Kindprep -ErrorAction SilentlyContinue | Stop-Process -Force
+          $setup = (Get-ChildItem dist\Kindprep-Setup-*.exe | Select-Object -First 1).FullName
+          $data = "$env:APPDATA\Kindprep Beta"; $log = "$data\logs\perf.log"
+          $exe = "$env:LOCALAPPDATA\Programs\kindprep-beta\Kindprep Beta.exe"
+          function Open-And-Check {
+            Remove-Item $log -ErrorAction SilentlyContinue
+            $p = Start-Process $exe -PassThru
+            Start-Sleep 25
+            if ($p.HasExited) { throw "Kindprep closed by itself" }
+            $t = Get-Content $log -Raw; Write-Host $t
+            foreach ($want in 'app.start', 'keys.hook mode=helper') { if (-not $t.Contains($want)) { throw "Missing in the start log: $want" } }
+            Get-Process "Kindprep Beta" -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep 3
+          }
+          Start-Process $setup -ArgumentList '/S' -Wait
+          if (-not (Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1 | Out-Host; throw "The app was not installed" }
+          Open-And-Check
+          New-Item -ItemType Directory -Force "$data\calls" | Out-Null
+          Set-Content "$data\calls\keep.json" '{"startedAt":"2026-01-01T00:00:00Z","transcript":"keep me"}'
+          Set-Content "$data\interviews.json" '{"interviews":[{"id":"a","company":"Keep Me Inc","questions":[]}]}'
+          Start-Process $setup -ArgumentList '/S', '--updated' -Wait
+          Open-And-Check
+          if (-not (Get-Content "$data\calls\keep.json" -Raw).Contains('keep me')) { throw "A saved call was lost" }
+          if (-not (Get-Content "$data\interviews.json" -Raw).Contains('Keep Me Inc')) { throw "A saved interview was lost" }
+          Write-Host "Installed, opened, updated, and saved work stayed."
       - run: cp "dist/Kindprep-Setup-${{ steps.v.outputs.version }}.exe" dist/Kindprep-Setup.exe
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

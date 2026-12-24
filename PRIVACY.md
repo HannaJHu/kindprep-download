@@ -15,7 +15,7 @@ Kindprep is a free test version for Windows. This page says what happens to your
 
 ## What stays on your laptop
 
-Kindprep keeps its files in `%APPDATA%\Kindprep`.
+Kindprep keeps its files in `%APPDATA%\Kindprep Beta`.
 
 | What | Encrypted |
 |---|---|
@@ -42,12 +42,14 @@ To stop this, open Settings, then Calls and audio, and pick **On this laptop** f
 
 ### AI companies write the answers
 
-Kindprep can use **Anthropic** (Claude), **OpenAI** (ChatGPT), **Google** (Gemini) and **Groq**. A company gets nothing unless you add its key. If one AI fails during a call, Kindprep tries the others you have keys for. To stop that, set the backup AI to None in Settings.
+Kindprep can use **Anthropic** (Claude), **OpenAI** (ChatGPT), **Google** (Gemini) and **Groq**. A company gets nothing unless you add its key. If one AI fails during a call, Kindprep tries the others you have keys for. To stop that for answers, set the backup AI to None in Settings. Short hints and some extras still use the free AIs first, if you added their keys.
 
 They can get this.
 
-- **During a call.** What both sides said, plus your facts, voice samples, notes and saved answers. In hands-free mode this happens by itself when Kindprep hears a question.
+- **During a call.** What both sides said, plus your facts, voice samples, notes and saved answers. If you brought in Claude chats or folders, the pieces that match the question go too. In hands-free mode this happens by itself when Kindprep hears a question.
 - **After a call.** The words of the call, for the report and for Learn from my calls. Both are on when you install the app.
+- **When you practice.** Your spoken answer as words, the question, and your facts, to give you feedback and follow-up questions.
+- **When you ask about past calls.** Your question and the matching parts of old calls. The app may also use old call words to sort out who said what.
 - **When you prepare.** Your facts, resume, stories, notes, the job post, and the interviewer's name and title.
 - **When you click Draft it from my files and chats.** A large part of the Claude chats and files you added.
 - **When you use Answer about screen.** One picture of the screen. It can also take one when you ask for an answer and the question is about something on the screen. Close private things first.
@@ -66,6 +68,10 @@ If you click to add an interview to Google Calendar, your browser opens Google w
 
 Each company has its own rules for how long it keeps what it gets. Kindprep cannot delete what they have. Please read their privacy pages.
 
+### The Right Ctrl key
+
+So you can tap Right Ctrl in any app, Kindprep listens for that key across Windows. It ignores every other key and saves none of them. You can turn it off in Settings, Shortcuts and screen help.
+
 ## What we do not do
 
 - We do not sell your information.
@@ -78,7 +84,8 @@ Each company has its own rules for how long it keeps what it gets. Kindprep cann
 |---|---|
 | Speech-to-text on this laptop | Call sound to Deepgram |
 | Answer by itself when they ask a question | Answers you did not ask for |
-| Live coach nudges | Checks of how you are speaking during a call |
+| Live coach nudges **and** After-call report (turn off both) | Checks of your answers during a call |
+| Show my next point when I pause | Short hints while you speak |
 | After-call report | Sending the whole call for a report |
 | Learn from my calls | The study of your call after it ends |
 | Screen help | Pictures of your screen |

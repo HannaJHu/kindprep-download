@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; worker-src blob:; script-src 'self' blob:">
-<title>Kindprep</title>
+<title>Kindprep Beta</title>
 <link rel="stylesheet" href="theme.css">
 </head>
 <body data-group="home">
@@ -160,7 +160,7 @@
         <div class="ivround" id="ivRound">
           <span id="ivRoundState" class="muted small"></span>
           <span class="grow"></span>
-          <span class="muted small" id="ivRoundAsk">How did this round go?</span>
+          <span class="muted small" id="ivRoundAsk">After this round, mark how it went</span>
           <span class="seg outcomes"><button class="small" data-outcome="next">Got the next round</button><button class="small" data-outcome="rejected">Didn't get it</button><button class="small" data-outcome="offer">Got an offer</button></span>
           <button id="ivUndo" class="linkbtn small" hidden title="Take back the last round you marked">Undo last</button>
           <span id="ivNextPick" hidden><select id="ivNextStage"></select><button id="ivNextGo" class="primary small">Start preparing</button><button id="ivNextCancel" class="ghost small">Cancel</button></span>
@@ -174,7 +174,7 @@
           <div class="herotext"><h2>Say it out loud. Get one fix.</h2><p>Every try teaches the app how you talk.</p></div>
         </div>
         <div class="card">
-          <div class="row"><label class="inline">Interview<select id="ivSet"></select></label><label class="inline" title="Changes what the feedback focuses on">Practice with<select id="ivPersona"><option value="">Any interviewer</option><option value="recruiter">Recruiter</option><option value="lead">Engineering lead</option><option value="manager">Hiring manager</option></select></label></div>
+          <div class="row"><label class="inline">Interview<select id="ivSet"></select></label><label class="inline" title="Changes what the feedback focuses on">Practice with<select id="ivPersona"><option value="">Any interviewer</option><option value="recruiter">Recruiter</option><option value="lead">Team lead</option><option value="manager">Hiring manager</option></select></label></div>
           <div id="ivEmpty" class="empty" hidden></div>
           <div id="ivPractice">
           <div class="row"><label class="inline">Question<select id="ivPick"></select></label><label class="check" style="margin:0"><input type="checkbox" id="ivAutoRead" class="switch" role="switch" checked> Read questions out loud</label><button id="ivSpeak" class="iconbtn speak" title="Read it to me" aria-label="Read the question to me"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button></div>
@@ -293,7 +293,7 @@
         </div>
         <div id="roastList"></div>
       </div>
-      <p class="muted small">Interview prep is for practice. Many companies don't allow AI help in a real interview. Getting caught can cost you the offer. Always tell people on a call before you record it.</p>
+      <p class="muted small">Interview prep is for practice. Many companies don't allow AI help in a real interview. Using it without permission can cost you the offer. Always tell people on a call before you record it.</p>
   </section>
 
   <section id="tab-learned" class="tab">
@@ -465,13 +465,13 @@
   </section>
 
   <section id="tab-facts" class="tab">
-    <div class="hero art slim" data-art="facts" data-photo="facts"><div class="herotext"><h2>Only what's true about you.</h2><p>Your projects, numbers and products.</p></div></div>
+    <div class="hero art slim" data-art="facts" data-photo="facts"><div class="herotext"><h2>Only what's true about you.</h2><p>Your school, jobs and results.</p></div></div>
     <div class="card">
       <h2>My fact sheet</h2>
-      <p class="todonote" id="factsTodo" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span>To do. Write at least 200 characters about you, then click Save. The amber dot next to My facts goes away when that's done.</span></p>
+      <p class="todonote" id="factsTodo" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span>To do. Write at least 200 characters about you. It saves by itself. The amber dot next to My facts goes away when that's done.</span></p>
       <p class="muted">This is the most important page. Without it, answers are generic.</p>
       <div class="row"><button id="draftFacts" data-progress class="ghost">Draft it from my files and chats</button><span id="factsState" class="muted"></span></div>
-      <p class="muted small">Reads your Claude chats, folders and files. Costs a few cents. Read it carefully and fix anything wrong. Lines marked [check] need you to confirm they're true.</p>
+      <p class="muted small">Reads your resume, Claude chats, folders and files. Costs a few cents, or nothing with Groq. Read it carefully and fix anything wrong. Lines marked [check] need you to confirm they're true.</p>
       <textarea id="factSheet" rows="24" placeholder="About me&#10;- ...&#10;&#10;Projects&#10;- Food drive: what I did, exact numbers, results&#10;&#10;Key terms: names and words the app should know" data-attach="facts"></textarea>
       <div class="row savefoot"><span id="factsSaved" class="muted small"></span><button id="saveFacts" type="button">Save</button></div>
     </div>
@@ -488,7 +488,6 @@
         <option>What was the hardest problem you solved?</option>
         <option>Tell me about a time something failed. What did you do?</option>
         <option>Why do you want to work here?</option>
-        <option>Can you tell me about your product and what it costs?</option>
       </select></label>
       <label>Or type your own question<input id="vqCustom" placeholder="Optional"></label>
       <div class="row"><button id="vRec" class="primary">Start recording</button><span id="vState" class="muted"></span></div>
@@ -619,9 +618,13 @@
 
       <section class="setsec" data-sec="keys" aria-label="Keys">
         <h2 class="sethead">Keys</h2>
-        <p class="setlead">You need Claude and Deepgram. Keys stay locked on this laptop. You pay each company directly for what you use.</p>
-        <p class="muted small">Optional: Gemini or ChatGPT (under More AIs) also work for Diagram practice and Screen help.</p>
+        <p class="setlead">You need one AI key. Groq is free to start. Claude writes the best answers. Keys stay locked on this laptop, and you pay each company yourself.</p>
+        <p class="muted small">To hear calls, add a Deepgram key or <button type="button" id="keysLocal" class="linkbtn small">use the free one on this laptop</button>. Questions about pictures need Claude, Gemini or ChatGPT.</p>
         <div class="setgroup">
+          <label class="setrow">
+            <span class="setinfo"><b><i data-logo="groq"></i> Groq key (free)</b><span id="kQ" class="muted"></span><button type="button" class="linkbtn small keydel" data-keydel="groq" data-hold="Hold to remove" hidden>Remove key</button></span>
+            <span class="setctl wide"><input id="keyGroq" type="password" placeholder="gsk_..."></span>
+          </label>
           <label class="setrow">
             <span class="setinfo"><b><i data-logo="claude"></i> Claude API key</b><span id="kA" class="muted"></span><button type="button" class="linkbtn small keydel" data-keydel="anthropic" data-hold="Hold to remove" hidden>Remove key</button></span>
             <span class="setctl wide"><input id="keyAnthropic" type="password" placeholder="sk-ant-..."></span>
@@ -642,10 +645,6 @@
             <label class="setrow">
               <span class="setinfo"><b><i data-logo="openai"></i> ChatGPT (OpenAI) API key</b><span id="kO" class="muted"></span><button type="button" class="linkbtn small keydel" data-keydel="openai" data-hold="Hold to remove" hidden>Remove key</button></span>
               <span class="setctl wide"><input id="keyOpenai" type="password" placeholder="sk-..."></span>
-            </label>
-            <label class="setrow">
-              <span class="setinfo"><b><i data-logo="groq"></i> Groq key (free)</b><span id="kQ" class="muted"></span><button type="button" class="linkbtn small keydel" data-keydel="groq" data-hold="Hold to remove" hidden>Remove key</button></span>
-              <span class="setctl wide"><input id="keyGroq" type="password" placeholder="gsk_..."></span>
             </label>
           </details>
           <div class="setrow setfoot">
@@ -741,7 +740,7 @@
         <div class="setgroup">
           <label class="setrow" hidden><span class="setinfo"><b>Answer by itself when they ask a question</b></span><input type="checkbox" id="alwaysAnswer" class="switch" role="switch"></label>
           <label class="setrow">
-            <span class="setinfo"><b>Live coach nudges</b><span>At most 1 every 2 minutes.</span></span>
+            <span class="setinfo"><b>Live coach nudges</b><span>At most 1 every 2 minutes. Needs a Claude key.</span></span>
             <input type="checkbox" id="coachLive" class="switch" role="switch">
           </label>
           <label class="setrow">
@@ -851,8 +850,8 @@
         <p class="setlead">Paid AIs and Deepgram, added up by the app. Free choices count as $0. These are close estimates. Your real bill is on each service's website.</p>
         <div class="setgroup">
           <label class="setrow">
-            <span class="setinfo"><b>Spending limit per call</b><span>In dollars. 0 means no limit.</span></span>
-            <span class="setctl"><input id="dailyCapUSD" type="number" min="0" step="0.5" class="setnum" aria-label="Spending limit per call, in dollars"><button id="dailyCapSave" type="button">Save</button></span>
+            <span class="setinfo"><b>Spending limit per day</b><span>In dollars. At the limit, paid AIs stop until tomorrow. Speech-to-text runs until you end the call. 0 means no limit.</span></span>
+            <span class="setctl"><input id="dailyCapUSD" type="number" min="0" step="0.5" class="setnum" aria-label="Spending limit per day, in dollars"><button id="dailyCapSave" type="button">Save</button></span>
           </label>
           <div class="setrow setblock"><div id="spendBox" class="spend"><span class="muted">Nothing spent yet.</span></div></div>
         </div>
@@ -1013,7 +1012,7 @@
   <p id="consentWhere">Kindprep sends the sound of this call, including the other person's voice, to Deepgram to turn it into words. The words and your notes then go to the AI you picked, such as Claude.</p>
   <p>In many places everyone on a call must agree first. Tell them before you start.</p>
   <p id="interviewNote" class="muted" hidden>Many real interviews do not allow live AI help. Check the rules first.</p>
-  <p class="muted">For the best results, wear headphones so your mic does not pick up the other person.</p>
+  <p class="muted">You need another person for this, like a friend on Zoom. Alone? Close this and open Practice out loud. Wear headphones, so your mic doesn't pick them up.</p>
   <label class="check"><input type="checkbox" id="consentOk"> Everyone on this call knows I use AI that listens and suggests answers, and they agreed</label>
   <label class="check small" id="consentRememberRow"><input type="checkbox" id="consentRemember"> Don't ask me again for practice calls</label>
   <div class="row"><button id="consentCheck" class="linkbtn small pfcheck" type="button">Check my setup</button><button id="consentCancel" class="ghost">Cancel</button><button id="consentGo" class="primary" disabled>Start</button></div>

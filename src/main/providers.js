@@ -247,6 +247,7 @@ async function stream({ model, keys, geminiKind, system, user, maxTokens = 400, 
     onText(r.text); return r;
   }
   if (!key) throw new Error(`No ${CATALOG[p].name} key yet. Add it in Settings.`);
+  if (priceOf(model)[0] > 0) spending.check(); // today's limit
   // Never wait forever: if no text arrives in time, stop and say the AI is busy.
   const ctrl = new AbortController();
   const stopAll = () => ctrl.abort();
@@ -297,6 +298,7 @@ function paid(model, u = {}) {
   spending.record(p, cost(model, i || 0, o || 0, c || 0));
 }
 async function readImage({ keys, geminiKind = 'studio', bytes, mime = 'image/png' }) {
+  spending.check();
   const data = Buffer.from(bytes).toString('base64'); const errors = [];
   if (keys.claude) {
     try {
@@ -356,6 +358,7 @@ function imageOrder(model) {
   return { order: p ? [p, ...base.filter((x) => x !== p)] : base, first: p };
 }
 async function askImage({ keys, geminiKind = 'studio', geminiModels = [], bytes, mime = 'image/png', system, prompt, maxTokens = 1200, signal, fast = false, onText = null, model: want = '' }) {
+  spending.check();
   const data = Buffer.from(bytes).toString('base64'); const errors = [];
   const { order, first: wantP } = imageOrder(want); const own = (p) => (wantP === p ? want : '');
   for (const p of order) {

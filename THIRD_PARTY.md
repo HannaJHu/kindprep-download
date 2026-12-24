@@ -7,9 +7,10 @@ Kindprep is built with these projects. Each one keeps its own license. The full 
 | Electron (includes Chromium and Node.js) | MIT, plus the licenses in `LICENSES.chromium.html` next to the app |
 | electron-updater, builder-util-runtime | MIT |
 | @anthropic-ai/sdk | See its LICENSE file (Apache-2.0 in the version used here) |
-| sherpa-onnx (speech-to-text on your laptop) | Apache-2.0 |
+| sherpa-onnx (speech-to-text on your laptop) | Apache-2.0, text in `licenses` |
+| ONNX Runtime (inside sherpa-onnx) | MIT, text in `licenses` |
 | uiohook-napi | MIT |
-| libuiohook (inside uiohook-napi) | LGPL-3.0, source at https://github.com/kwhat/libuiohook |
+| libuiohook (inside uiohook-napi) | LGPL-3.0, text in `licenses`, source at https://github.com/kwhat/libuiohook |
 | adm-zip, minisearch, unpdf, ws | MIT |
 | semver | ISC |
 | argparse | Python-2.0 |

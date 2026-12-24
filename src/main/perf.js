@@ -1,4 +1,4 @@
-// Timing log for fixing slow starts on her laptop: %APPDATA%\Kindprep\logs\perf.log
+// Timing log for fixing slow starts on her laptop: %APPDATA%\Kindprep Beta\logs\perf.log
 // Only step names and milliseconds (plus a few short yes/no facts) are written. Never transcripts, keys or notes.
 // Writes are batched and done off the main thread's hot path (async append once a second), and the file keeps
 // only the last MAX_LINES lines.

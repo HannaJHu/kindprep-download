@@ -5,7 +5,9 @@ Found a way for someone to read another person's information, steal a key or run
 1. Open the [Security tab](https://github.com/HannaJHu/kindprep-download/security).
 2. Click **Report a vulnerability**.
 
-Please do not open a public issue for it. Only the newest version gets fixes.
+Don't see that button? Open an [issue](https://github.com/HannaJHu/kindprep-download/issues) that only says "security", with no details, and we will set up a private way to talk.
+
+Please do not put the details in a public issue. Only the newest version gets fixes.
 
 ## How the app is protected
 

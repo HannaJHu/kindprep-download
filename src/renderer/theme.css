@@ -2284,3 +2284,7 @@ dialog#privacyDlg > h2, dialog#careDlg > h2 { font: 400 22px/1.25 var(--serif); 
 #careDlg { width: min(480px, 92vw); }
 .guide .setfold { margin: 10px 0; }
 #techTopics [hidden], .codexgroup[hidden] { display: none; }
+
+/* 1.0.20: the small stat labels wrap inside their card on narrow windows */
+@media (max-width: 1180px) { #tab-home .card.stats .statline > span { white-space: normal; } }
+#gFacts { width: 100%; resize: vertical; }

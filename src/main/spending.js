@@ -1,17 +1,20 @@
-// Money spent on paid AIs and speech-to-text, added up over time. Saved in %APPDATA%\Kindprep\spending.json.
+// Money spent on paid AIs and speech-to-text, added up over time. Saved in %APPDATA%\Kindprep Beta\spending.json.
 // These are estimates from each service's published prices. Your real bill is on each service's own website.
 // Free choices (Groq and Gemini free tiers, Codex on your ChatGPT plan, the on-laptop speech model) add $0.
 const fs = require('fs');
 const path = require('path');
+const { readSaved, keepDamaged } = require('./safefile');
 
 let file = ''; let data = null;
 const fresh = () => ({ since: new Date().toISOString(), total: 0, byAi: {}, months: {}, days: {} });
-const day = (d = new Date()) => d.toISOString().slice(0, 10);
+const two = (n) => String(n).padStart(2, '0');
+const day = (d = new Date()) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; // your own day, so the limit starts over at your midnight
 
 function init(dir) {
   file = path.join(dir, 'spending.json');
-  try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { data = null; }
-  if (!data || typeof data !== 'object') data = fresh();
+  const text = readSaved(file); data = null; // throws if the file is locked, so the total never starts over by mistake
+  if (text !== null) { try { data = JSON.parse(text); if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('not an object'); } catch { keepDamaged(file); data = null; } }
+  if (!data) data = fresh();
   for (const k of ['byAi', 'months', 'days']) if (!data[k] || typeof data[k] !== 'object') data[k] = {};
   if (typeof data.total !== 'number') data.total = 0;
 }
@@ -40,4 +43,12 @@ function summary() {
 
 function flush() { if (timer) { clearTimeout(timer); timer = null; } if (file && data) try { fs.writeFileSync(file, JSON.stringify(data)); } catch { /* ignore */ } }
 
-module.exports = { init, record, summary, flush };
+// The spending limit for one day. cap(): dollars, 0 for none. live(): speech-to-text in the call right now, not recorded yet.
+let cap = () => 0; let live = () => 0;
+function setLimit(o) { cap = o.cap; live = o.live; }
+const over = () => { const c = Number(cap()) || 0; return c > 0 && summary().today + (Number(live()) || 0) >= c; };
+const LIMIT = "You reached today's spending limit. Raise it in Settings, Spending, or wait until tomorrow.";
+// Every paid AI request asks this first. Free AIs don't need to.
+function check() { if (over()) throw Object.assign(new Error(LIMIT), { plain: true }); }
+
+module.exports = { init, record, summary, flush, setLimit, over, check, LIMIT };

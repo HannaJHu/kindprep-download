@@ -27,6 +27,6 @@ test('a short lock on a file the app knows uses the last saved text, not old tex
   try { assert.equal(safe.readSaved(f), 'two'); } finally { fs.readFileSync = real; } assert.ok(Date.now() - t0 < 500);
 });
 test('the safety check: more ways to say it, and no false alarm for accidents', () => {
-  for (const t of ['kill myself', 'I want to end it all', "I've been thinking about suicide", 'sometimes I think about hurting myself and I might hurt myself']) assert.ok(care.inTrouble(t), t);
-  for (const t of ['I hurt myself climbing', 'I cut myself cooking once', 'I wrote a paper about suicide rates', 'we wanted to end it all on time']) assert.ok(!care.inTrouble(t), t);
+  for (const t of ['kill myself', 'I want to end it all', "I've been thinking about suicide", 'sometimes I think about hurting myself and I might hurt myself', 'I want to kill my self', 'I have been cutting myself', 'I just want to end it.']) assert.ok(care.inTrouble(t), t);
+  for (const t of ['I hurt myself climbing', 'I cut myself cooking once', 'I wrote a paper about suicide rates', 'we wanted to end it all on time', 'I was thinking about ending it with a demo', 'I might cut myself on the sheet metal so I wore gloves', 'I might hurt myself lifting that', 'I want to end it with a question']) assert.ok(!care.inTrouble(t), t);
 });

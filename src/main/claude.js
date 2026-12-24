@@ -434,7 +434,7 @@ async function otherAi({ keys = {}, models = [], geminiKind } = {}, make) {
   let last = new Error('Add an AI key in Settings first. Groq is free to start.');
   for (const model of models) for (const short of [false, true]) {
     try { return (await providers.stream({ model, keys, geminiKind, timeoutMs: 45000, ...make(short, providers.providerOf(model) === 'groq') })).text.trim(); }
-    catch (e) { last = e; if (e.plain) throw e; if (/401|403|invalid.*key/i.test(e.message)) break; }
+    catch (e) { last = e; if (e.plain || /401|403|invalid.*key/i.test(e.message)) break; } // the next AI gets a turn (at the limit, free Groq still can)
   }
   throw last;
 }

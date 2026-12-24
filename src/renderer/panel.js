@@ -499,7 +499,7 @@ $('setSearch').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $(
 let savedSec = 'general'; try { savedSec = localStorage.getItem('rmSetSec') || 'general'; } catch { /* ignore */ }
 setSection(savedSec);
 // "Go to Settings" for a missing key opens the Keys section.
-$('warn').addEventListener('click', (e) => { if (e.target.id === 'warnGo') { if (/can't hear calls|speech model/i.test(warnMsg)) setSection('calls'); else if (/key/i.test(warnMsg)) setSection('keys'); } });
+$('warn').addEventListener('click', (e) => { if (e.target.id === 'warnGo') { if (/can't hear calls|speech model|speech download/i.test(warnMsg)) setSection('calls'); else if (/key/i.test(warnMsg)) setSection('keys'); } });
 $('readiness').addEventListener('click', (e) => { const b = e.target.closest('[data-go="settings"]'); if (b) setSection(b.dataset.sec || 'keys'); });
 $('keysLocal').addEventListener('click', () => setSection('calls'));
 // The Codex logo's color comes from a gradient with a fixed id. The same logo also sits in hidden menus,
@@ -540,7 +540,7 @@ async function refreshKeys() {
   const k = await api.keyStatus(); KEYS = k;
   keysLoaded = true;
   const h = await api.keyHints();
-  const tag = (name, need) => (k[name] ? `(saved: ${h[name]})` : need ? '(needed)' : '(optional)');
+  const tag = (name, need) => (k[name] ? `(saved: ${h[name]})` : need ? '(or use the free one)' : '(optional)');
   const anyKey = Boolean(k.anthropic || k.gemini || k.openai || k.groq);
   $('kA').textContent = tag('anthropic'); $('kD').textContent = tag('deepgram', S ? S.sttEngine === 'deepgram' : true);
   $('kG').textContent = tag('gemini'); $('kO').textContent = tag('openai'); $('kQ').textContent = k.groq || anyKey ? tag('groq') : '(free, start here)';
@@ -705,7 +705,7 @@ async function beginCall() {
       if (fix) { showTab('settings'); setSection(/speech|Deepgram/i.test(r.error) ? 'calls' : 'keys'); }
       warn(`The call didn't start. ${r.error}`, fix ? 'settings' : '', fix); return;
     }
-    if (page === 'home') showTab('live'); // the call shows here
+    if (page === 'home') { showTab('live'); const box = document.querySelector('.content'); if (box) box.scrollTop = 0; } // the call shows here
     warn(r.warning || '');
     interim.me = null; interim.them = null; // lines from the last call are gone
     $('transcript').innerHTML = '';
@@ -913,6 +913,7 @@ let sttWarned = false;
 api.onStatus((st) => {
   if (st.keyHeard) { $('trigNotes').textContent = `Your answer key works. Heard it at ${new Date(st.keyHeard).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}.${inCall ? '' : ' Start a call to get answers.'}`; if (!inCall) warn('Your answer key works. Start a call first to get answers.'); return; }
   if (st.triggers) $('trigNotes').textContent = st.triggers.length ? st.triggers.join('. ') : (st.hasHook ? 'Your shortcut keys work.' : '');
+  if (st.model) { const was = MODEL.pct; MODEL.pct = st.model.stage === 'download' ? st.model.pct : 99; if (MODEL.busy && was !== MODEL.pct && page === 'home') refreshHome(); }
   if (st.model) $('modelState').textContent = st.model.stage === 'download' ? `Downloading ${st.model.pct}%` : st.model.stage === 'unpack' ? 'Unpacking...' : 'Checking...';
   if (st.catalog) buildModelMenus(st.catalog);
   if (st.modelChanges && st.modelChanges.length) warn(`Some AI models were retired, so Kindprep switched to current ones: ${st.modelChanges.join(', ')}.`);
@@ -992,6 +993,10 @@ async function showCall(id) {
   renderAnalysis(c.analysis); renderOutcome(c); renderKind(c);
   $('report').classList.toggle('muted', !c.report);
   $('report').innerHTML = c.report ? window.mdLite(c.report) : '<p>No report for this call. Reports need an AI key, and "After-call report" turned on in Settings.</p>';
+  if (/^Could not make the report/.test(c.report || '')) {
+    const b = document.createElement('button'); b.className = 'ghost small'; b.textContent = 'Try again'; $('report').append(b);
+    b.addEventListener('click', async () => { b.disabled = true; b.textContent = 'Writing the report...'; const r = await api.callReport(c.id); if (!CALL || CALL.id !== c.id) return; if (!r.ok) { b.disabled = false; b.textContent = 'Try again'; warn(r.error); return; } showCall(c.id); });
+  }
   $('callMeta').textContent = `${callWhen(c.startedAt)} · ${String(c.transcript).split(/\s+/).filter(Boolean).length.toLocaleString()} words`;
   $('callTranscriptBox').hidden = !c.transcript;
   renderTranscript();
@@ -1249,18 +1254,22 @@ $('libQuery').addEventListener('input', () => {
 api.lib.catalog().then(showCatalog);
 
 // ---------- free speech model ----------
+var MODEL = { ready: true, busy: false, failed: false, pct: 0 }; // var: Home may read it before this line runs
 async function modelState() {
-  const m = await api.modelStatus();
+  const m = await api.modelStatus(); const was = MODEL.ready; MODEL.ready = m.ready; if (m.ready) MODEL.failed = false; if (was !== m.ready) refreshHome();
   $('modelState').textContent = m.ready ? 'Installed. Speech-to-text can run free on this laptop.' : `Not installed (one-time ${m.sizeMB} MB download).`;
-  $('dlModel').hidden = m.ready || !S || S.sttEngine !== 'local';
-  $('modelState').hidden = !S || S.sttEngine !== 'local';
+  $('dlModel').hidden = m.ready; $('dlModel').textContent = S && S.sttEngine === 'local' ? 'Download free speech model' : 'Use the free one';
+  $('modelState').hidden = false;
 }
-async function getModel() { // also used by the setup guide
-  $('dlModel').disabled = true;
+async function getModel() { // also used by the setup guide and Home
+  if (MODEL.busy) return { ok: false, error: 'It is already downloading.' };
+  MODEL.busy = true; MODEL.failed = false; MODEL.pct = 0; $('dlModel').disabled = true;
+  if (S && S.sttEngine !== 'local') await save({ sttEngine: 'local' });
+  refreshHome();
   if (warnMsg.startsWith('The speech download')) warn('');
   const r = await api.downloadModel();
-  $('dlModel').disabled = false; await modelState();
-  if (!r.ok) warn(`The speech download stopped. ${r.error} Try again in Settings, Calls and audio.`, 'settings', page === 'settings');
+  MODEL.busy = false; MODEL.failed = !r.ok; $('dlModel').disabled = false; await modelState(); refreshHome();
+  if (!r.ok) { r.error = 'Check your internet and try again.'; warn('The speech download stopped. Check your internet, then try again in Settings, Calls and audio.', 'settings', page === 'settings'); }
   else refreshKeys(); // an old message about it goes away
   return r;
 }
@@ -1524,11 +1533,11 @@ const providerOf = (m) => { for (const [p, c] of Object.entries(CATALOG)) if (c.
 const keyName = { claude: 'anthropic', openai: 'openai', gemini: 'gemini', groq: 'groq' };
 function readiness() {
   if (!S) return [];
-  const status = NavStatus.readiness(S, KEYS, CATALOG, keysLoaded);
+  const status = NavStatus.readiness(S, KEYS, CATALOG, keysLoaded, MODEL.ready);
   if (!status) return [];
   return [
     { ok: status.ai, title: 'AI key', text: status.ai ? 'The AI that writes your answers is ready.' : 'Add the key for the AI that writes answers.', tab: 'settings' },
-    { ok: status.speech, title: 'Speech-to-text', text: S.sttEngine !== 'deepgram' ? 'Free speech-to-text on this laptop.' : status.speech ? 'Deepgram hears the call.' : 'Use the free one on this laptop, or add a Deepgram key.', tab: 'settings', sec: 'calls' },
+    { ok: status.speech, title: 'Speech-to-text', text: S.sttEngine !== 'deepgram' ? (MODEL.ready ? 'Free speech-to-text on this laptop.' : MODEL.busy ? `Downloading the free one, ${MODEL.pct || 0}%. Keep Kindprep open.` : MODEL.failed ? 'The download stopped. Check your internet, then try again.' : 'Download the free one, one time, 310 MB.') : status.speech ? 'Deepgram hears the call.' : 'Use the free one on this laptop, or add a Deepgram key.', tab: 'settings', sec: 'calls', busy: S.sttEngine === 'local' && MODEL.busy, model: S.sttEngine === 'local' },
     { ok: status.facts, title: 'Fact sheet', text: 'Your school, jobs and results. The most important step.', tab: 'facts' },
     { ok: status.voice, title: 'Your voice', text: `${(S.voiceSamples || []).length} of 3 sample answers recorded.`, tab: 'voice' },
     { ok: (CAT.chats || []).length > 0, title: 'Your Claude chats', text: (CAT.chats || []).length ? `${CAT.chats.length} chats imported.` : 'Bring in your Claude chats so answers can use your notes. Claude emails you a download link.', tab: 'library', optional: true },
@@ -1550,9 +1559,10 @@ function refreshHome() {
   const show = needed ? items : items.filter((x) => !x.ok);
   $('readiness').innerHTML = (needed ? '' : `<p class="muted setupdone">Everything you need is set up.${show.length ? ' These are extra.' : ''}</p>`) + show.map((x, i) => `<div class="step ${x.ok ? 'ok' : x.optional ? '' : 'todo'}"><span class="icon">${x.ok ? '✓' : i + 1}</span>
     <span class="grow"><b>${esc(x.title)}${x.optional ? ' <span class="muted small">(optional)</span>' : ''}</b><span class="muted small">${esc(x.text)}</span></span>
-    ${x.ok ? '' : `<button class="ghost" data-go="${x.tab}"${x.sec ? ` data-sec="${x.sec}"` : ''}>${x.tab === 'practice' ? 'Practice' : 'Set up'}</button>`}</div>`).join('');
+    ${x.ok || x.busy ? '' : x.model ? `<button class="ghost" data-getmodel>${MODEL.failed ? 'Try again' : 'Download'}</button>` : `<button class="ghost" data-go="${x.tab}"${x.sec ? ` data-sec="${x.sec}"` : ''}>${x.tab === 'practice' ? 'Practice' : 'Set up'}</button>`}</div>`).join('');
+  $('readiness').querySelector('[data-getmodel]')?.addEventListener('click', () => getModel());
   $('readiness').querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.go)));
-  const status = NavStatus.readiness(S, KEYS, CATALOG, keysLoaded);
+  const status = NavStatus.readiness(S, KEYS, CATALOG, keysLoaded, MODEL.ready);
   if (!status) return;
   NavStatus.paint($('dotKeys'), status.settings, 'Settings',
     'the answer AI and speech-to-text are ready.', 'finish setting up the answer AI and speech-to-text.');
@@ -1637,7 +1647,7 @@ api.onArena((a) => {
 });
 
 // Shared with the setup guide (guide.js).
-window.RM = { getModel, save, showTab, showCatalog, refreshKeys, refreshHome, warn, get S() { return S; }, get KEYS() { return KEYS; } };
+window.RM = { getModel, get MODEL() { return MODEL; }, save, showTab, showCatalog, refreshKeys, refreshHome, warn, get S() { return S; }, get KEYS() { return KEYS; } };
 
 // ---------- test my keys ----------
 $('testKeys').addEventListener('click', async () => {

@@ -160,6 +160,7 @@ function spend() {
 const liveSpeech = () => (!call || settings.sttEngine === 'local' ? 0 : ((call.streams.me?.seconds || 0) + (call.streams.them?.seconds || 0)) / 60 * costPerMinute);
 spending.setLimit({ cap: () => settings?.dailyCapUSD || 0, live: liveSpeech });
 const overCap = () => spending.over(); // the limit is for the whole day, not one call
+const aiDone = () => overCap() && !aiKeys().groq; // at the limit, free Groq can still answer
 
 // The main window starts the mic and their audio itself, at the same time as this (see panel.js), so nothing here waits for it.
 function startCall() {
@@ -422,10 +423,10 @@ async function onTurn(turn) {
     maybeExpand(turn);
     // Practice calls: she often reads the question out loud herself. If her line is a question that matches
     // a saved answer, show it (hands-free mode only, and only for question-like lines).
-    if (settings.alwaysAnswer && !overCap() && !call.flushing && !call.answering && looksLikeQuestion(turn.text)) askAnswer('auto-me');
+    if (settings.alwaysAnswer && !aiDone() && !call.flushing && !call.answering && looksLikeQuestion(turn.text)) askAnswer('auto-me');
   } else {
     pushStats();
-    if (!settings.alwaysAnswer || overCap() || call.flushing) return;
+    if (!settings.alwaysAnswer || aiDone() || call.flushing) return;
     let q = isQuestion(turn.text);
     if (q === 'maybe' && store.hasKey('anthropic')) {
       try { q = (await claude.isQuestionLLM({ apiKey: store.getKey('anthropic'), settings, text: turn.text })) ? 'yes' : 'no'; } catch { q = 'no'; }
@@ -674,7 +675,7 @@ function prepFollowUps(c, { question = '', answerText = '', keepOld = false } = 
   const gen = (c.fuGen = (c.fuGen || 0) + 1);
   c.fuPrepCtrl?.abort(); c.fuPrepCtrl = null;
   if (!keepOld) c.fuPrep = null;
-  if (settings.prepFollowUps === false || settings.mode === 'sales' || overCap()) return;
+  if (settings.prepFollowUps === false || settings.mode === 'sales' || aiDone()) return;
   const keys = aiKeys(); const p = providers.providerOf(settings.fastModel);
   if (!keys[p] || p === 'codex') { perf.log('followups.skip', { why: p === 'codex' ? 'codex' : 'nokey' }); return; } // Codex is too slow for this
   const ctrl = new AbortController(); c.fuPrepCtrl = ctrl;
@@ -745,7 +746,6 @@ async function askAnswer(source, line = '') {
   // An answer she asked for brings back captions hidden by the Stop and hide key. Automatic ones don't.
   if (ov && ov.panicHidden && !/^auto/.test(String(source || ''))) ov.panic();
   if (!call) { both('answer', { state: 'error', text: 'Start a call first.' }); return; }
-  if (overCap()) { both('answer', { state: 'error', clearMatch: true, text: spending.LIMIT }); return; }
   if (/^auto/.test(String(source || '')) && screenBusy()) return; // a screen answer she asked for is still coming
 
   // You tapped, so the question just ended. Close it now instead of waiting for the speech engine's pause.
@@ -955,7 +955,7 @@ function freeModels() {
 
 // Hands-free hint while you talk: when you pause mid-answer, one short next point (at most every 20 seconds).
 async function maybeExpand(turn) {
-  if (!settings.expandPoints || !call || overCap()) return;
+  if (!settings.expandPoints || !call || aiDone()) return;
   const q = call.turns.lastThem();
   if (!q || turn.text.split(/\s+/).length < 10 || Date.now() - (call.lastExpand || 0) < 20000) return;
   call.lastExpand = Date.now();
@@ -1114,7 +1114,7 @@ function setupIPC() {
     }
     return out;
   };
-  const writerName = (m) => (providers.providerOf(m) === 'groq' ? 'Groq (free)' : providers.label(m).replace(/\s*\(.*\)$/, ''));
+  const writerName = (m) => (providers.providerOf(m) === 'groq' ? 'Groq' : providers.label(m).replace(/\s*\(.*\)$/, ''));
   // Money-saving switch: pick the AIs for live answers by how you want to spend.
   //   cheapest: free AIs first (Groq, then Gemini).  balanced: Claude Haiku.  best: Claude Sonnet.
   // Whatever runs out of credit, the backup AI answers instead.
@@ -1721,12 +1721,12 @@ function setupIPC() {
   ipcMain.handle('iv:guess', wrap(async (_e, ivId) => {
     if (!interviews.get(ivId)) throw new Error('Pick an interview first.');
     const r = await interviewAI.guessQuestions({ ...prepModels(), interview: withAttach(interviews.get(ivId)) });
-    interviews.addQuestions(ivId, r.questions, 'ai'); return { state: ivState(), model: r.model };
+    interviews.addQuestions(ivId, r.questions, 'ai'); return { state: ivState(), model: writerName(r.model) };
   }));
   ipcMain.handle('iv:draftStories', wrap(async () => {
     const notes = await library.searchAsync('project built designed led team problem result failed learned internship', { limit: 10, maxChars: 14000 }, { timeoutMs: 3000 });
     const r = await interviewAI.draftStories({ ...prepModels(), settings: aiSettings(), notes });
-    interviews.saveStories(r.stories.map((s) => ({ ...s, kept: false }))); return { state: ivState(), model: r.model };
+    interviews.saveStories(r.stories.map((s) => ({ ...s, kept: false }))); return { state: ivState(), model: writerName(r.model) };
   }));
   ipcMain.handle('iv:saveStory', (_e, story) => { interviews.saveStories([story]); return ivState(); });
   ipcMain.handle('iv:deleteStory', (_e, id) => { interviews.deleteStory(id); return ivState(); });
@@ -1761,7 +1761,7 @@ function setupIPC() {
     const stories = interviews.data.stories.filter((s) => s.kept !== false);
     let done = 0; let model = ''; let lastErr = null;
     for (const q of todo) {
-      if (overCap()) { lastErr = Object.assign(new Error(spending.LIMIT), { plain: true }); break; }
+      if (aiDone()) { lastErr = Object.assign(new Error(spending.LIMIT), { plain: true }); break; }
       send(panel, 'prep', { done, total: todo.length, text: q.text });
       const notes = await library.searchAsync(q.text, { limit: 6, maxChars: 7000 }, { timeoutMs: 3000 });
       try {
@@ -1988,6 +1988,12 @@ function setupIPC() {
     return t;
   });
   ipcMain.handle('calls:analyze', wrap(async (_e, id) => analyzeCall(readCall(id).f)));
+  // The report failed when the call ended (the AI was busy): write it again from the saved transcript.
+  ipcMain.handle('calls:report', wrap(async (_e, id) => {
+    const { f, r } = readCall(id); const ai = store.hasKey('anthropic') ? null : anyAi();
+    const text = await claude.report({ apiKey: store.getKey('anthropic'), settings: aiSettings(), transcript: r.transcript, stats: r.stats || {}, ai }).catch((e) => { throw Object.assign(new Error(claude.friendlyError(e)), { plain: true }); });
+    fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, 'utf8')), report: text }, null, 2)); return { report: text };
+  }));
   // A call report and its transcript as a PDF.
   ipcMain.handle('calls:pdf', wrap(async (_e, id) => {
     const { r } = readCall(id); const title = autoTitle(r);
@@ -2216,13 +2222,14 @@ If the snippets don't answer the question, say so plainly and say what they do m
     } };
     try {
       const stream = useLocal ? new localstt.LocalStream({ root: modelsRoot(), ...opts }) : new DeepgramStream({ apiKey: dgKey, keyterms: keyterms(), ...opts });
-      voice = { stream, text: () => [...finals, live].join(' ').trim() };
+      voice = { stream, paid: !useLocal, text: () => [...finals, live].join(' ').trim() };
     } catch (e) { return { ok: false, error: `Speech-to-text could not start: ${e.message}` }; }
     return { ok: true };
   });
   ipcMain.handle('voice:stop', async () => {
     if (!voice) return { text: '' };
     const v = voice; voice = null;
+    if (v.paid) spending.record('deepgram', (v.stream.seconds || 0) / 60 * costPerMinute); // practice counts too
     v.stream.close(); // asks Deepgram to send its last words now
     await new Promise((r) => setTimeout(r, 900)); // let the last words arrive
     return { text: v.text() };
@@ -2300,7 +2307,7 @@ app.on('web-contents-created', (_e, wc) => {
 
 app.whenReady().then(() => {
   if (!firstCopy) return;
-  require('electron').session.defaultSession.setSpellCheckerEnabled(false); // no spelling list is fetched from Google
+  session.defaultSession.setSpellCheckerLanguages([]); session.defaultSession.setSpellCheckerEnabled(false); // no spelling list is fetched from Google
   try {
     settings = store.getSettings();
     library = new Library(path.join(app.getPath('userData'), 'library'));

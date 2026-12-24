@@ -28,6 +28,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npx --no-install electron-builder --win --publish never
+      - name: Download the free speech model for real
+        timeout-minutes: 10
+        run: node test/realmodel.js
       - name: Install it like a tester would, open it, then install again on top and check that saved work stays
         shell: pwsh
         run: |

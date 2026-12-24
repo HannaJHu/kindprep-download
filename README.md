@@ -20,7 +20,7 @@ New versions install by themselves when you close the app.
 
 ## What you need
 
-- **One AI key.** Groq is free to start. Claude writes the best answers and costs about 1 cent each. You pay the AI company, never Kindprep. At $2 a day the app stops using paid AIs until tomorrow, unless you change that.
+- **One AI key.** Groq is free to start. Claude writes the best answers and costs about 1 cent each. You pay the AI company, never Kindprep. At $2 a day the app stops using paid AIs until tomorrow, unless you change that. Groq keeps working. Gemini counts as paid, even with a free key.
 - **Speech-to-text.** Deepgram gives new accounts $200 of free credit. You can also use the free one that runs on your laptop.
 - **Headphones**, so your mic does not pick up the other person.
 

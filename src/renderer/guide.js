@@ -9,7 +9,7 @@
   const keyField = (id, label, placeholder) => `<label>${label}<input id="${id}" type="password" placeholder="${placeholder}"></label>`;
   const link = (url, text) => `<button type="button" class="linkbtn" data-go="${url}">${text}</button>`;
   // What is still missing, in plain words.
-  const left = () => { const S = window.RM.S || {}; const k = window.RM.KEYS || {}; return [!hasAi() && 'an AI key', S.sttEngine === 'deepgram' && !k.deepgram && 'speech-to-text', (S.factSheet || '').trim().length < 200 && 'more about you in My facts'].filter(Boolean); };
+  const left = () => { const S = window.RM.S || {}; const k = window.RM.KEYS || {}; return [!hasAi() && 'An AI key', (S.sttEngine === 'deepgram' ? !k.deepgram : !window.RM.MODEL.ready) && (window.RM.MODEL.busy ? 'Speech-to-text (still downloading)' : 'Speech-to-text'), (S.factSheet || '').trim().length < 200 && 'More about you in My facts'].filter(Boolean); };
   const hasAi = () => { const k = window.RM.KEYS || {}; return Boolean(k.anthropic || k.groq || k.gemini || k.openai); };
   // Returns true when saved, false when it could not be saved, and null when the box was empty.
   async function saveKey(name, inputId, msgId) {
@@ -74,10 +74,10 @@
         <ol><li>Sign up at Deepgram. ${link('https://console.deepgram.com', 'Open Deepgram')}</li><li>Click <b>API Keys</b>, create one, and copy it.</li><li>Paste it here.</li></ol>
         ${keyField('gKeyD', 'Deepgram key', 'Paste your Deepgram key')}<p id="gMsgD" class="muted" role="status">${window.RM.KEYS.deepgram ? 'Already saved.' : ''}</p>
         <p><b>No Deepgram? Use the free one.</b> It runs on this laptop, so the sound never leaves it. It hears a little less well and needs one 310 MB download.</p>
-        <div class="row"><button id="gLocal" type="button" class="ghost">Use the free one on this laptop</button></div><p id="gMsgL" class="muted" role="status">${window.RM.S?.sttEngine === 'local' ? 'You picked the free one.' : ''}</p>`,
+        <div class="row"><button id="gLocal" type="button" class="ghost">Use the free one on this laptop</button></div><p id="gMsgL" class="muted" role="status">${window.RM.S?.sttEngine === 'local' ? (window.RM.MODEL.ready ? 'You picked the free one, and it is ready.' : window.RM.MODEL.busy ? 'Downloading now.' : 'You picked the free one, but it is not downloaded yet.') : ''}</p>`,
       after: () => $('gLocal').addEventListener('click', async () => {
-        $('gLocal').disabled = true; $('gMsgL').className = 'muted'; $('gMsgL').textContent = 'Downloading. This can take a few minutes. You can click Next while it runs.';
-        await window.RM.save({ sttEngine: 'local' });
+        $('gLocal').disabled = true; if (window.RM.MODEL.ready) { await window.RM.save({ sttEngine: 'local' }); $('gLocal').disabled = false; $('gMsgL').className = 'ok-msg'; $('gMsgL').textContent = 'Ready. Kindprep can hear you.'; return; }
+        $('gMsgL').className = 'muted'; $('gMsgL').textContent = 'Downloading. This can take a few minutes. You can click Next while it runs.';
         const r = await window.RM.getModel(); const m = $('gMsgL'); if (!m) return; // she is on another step by now
         $('gLocal').disabled = false; m.className = r.ok ? 'ok-msg' : 'warn-msg'; m.textContent = r.ok ? 'Ready. Kindprep can hear you.' : `The download stopped. ${r.error} Click the button to try again.`;
       }),
@@ -134,12 +134,12 @@
     {
       title: () => (left().length ? 'Almost ready' : "You're ready"),
       html: () => `${left().length ? `<p class="lead">Still to do. ${left().map((x) => `<b>${x}</b>`).join(', ')}. Click Back to do it now, or find it later on Home.</p>` : ''}
-        <p><b>Practice alone.</b> Open <b>Practice out loud</b>, answer a question out loud, and get one thing to fix. Start here.</p>
+        <p><b>Practice alone.</b> Open <b>Practice out loud</b>, answer a question out loud, and get one thing to fix. This is the best place to begin.</p>
         <p><b>On a call.</b> You need another person, like a friend on Zoom.</p>
         <ol><li>Tell everyone you use Kindprep, and check that the rules allow it.</li><li>Put on <b>headphones</b> and click <b>Start call</b>.</li>
         <li>When they ask something, tap <b>Right Ctrl</b> or click <b>Get answer</b> on your screen. Your answer shows as captions.</li>
         <li>Yellow wavy numbers mean "double check this".</li></ol>
-        <p class="muted small">The captions are left out when you share your screen. You can change that in Settings, Captions.</p>`,
+        <p class="muted small">The captions are left out when you share your screen. You can change that in Settings, Shortcuts and screen help.</p>`,
       next: async () => { await window.RM.save({ setupDone: true }); return true; },
     },
   ];

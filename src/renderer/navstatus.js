@@ -6,7 +6,7 @@
 })(typeof window === 'undefined' ? null : window, function createNavStatus() {
   const keyName = { claude: 'anthropic', openai: 'openai', gemini: 'gemini', groq: 'groq' };
 
-  function readiness(settings, keys, catalog, keysLoaded = true) {
+  function readiness(settings, keys, catalog, keysLoaded = true, modelReady = true) { // modelReady: the free speech model is really on this laptop
     if (!settings || !keysLoaded || !catalog || !Object.keys(catalog).length) return null;
     const providerOf = (model) => {
       for (const [provider, entry] of Object.entries(catalog)) {
@@ -18,7 +18,7 @@
       if (model === 'codex') return Boolean(catalog.codex);
       return Boolean(keys[keyName[providerOf(model)]]);
     });
-    const speech = settings.sttEngine !== 'deepgram' || Boolean(keys.deepgram);
+    const speech = settings.sttEngine !== 'deepgram' ? modelReady : Boolean(keys.deepgram);
     return {
       ai,
       speech,

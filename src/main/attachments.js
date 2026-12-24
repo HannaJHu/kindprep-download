@@ -18,7 +18,7 @@ class Attachments {
   constructor(dir) {
     this.dir = path.join(dir, 'attachments'); this.file = path.join(dir, 'attachments.json');
     const text = readSaved(this.file, { keep: false });
-    try { this.items = text === null ? [] : JSON.parse(text); if (!Array.isArray(this.items)) throw new Error('not a list'); } catch { keepDamaged(this.file); this.items = []; }
+    try { this.items = text === null ? [] : JSON.parse(text); if (!Array.isArray(this.items)) throw new Error('not a list'); this.items = this.items.filter((x) => x && typeof x === 'object'); } catch { keepDamaged(this.file); this.items = []; }
   }
   save() { fs.mkdirSync(path.dirname(this.file), { recursive: true }); fs.writeFileSync(`${this.file}.tmp`, JSON.stringify(this.items, null, 1)); fs.renameSync(`${this.file}.tmp`, this.file); }
   list(box) { return this.items.filter((a) => a.box === box).map(({ id, name, kind, text }) => ({ id, name, kind, chars: (text || '').length })); }

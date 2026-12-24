@@ -155,7 +155,7 @@
         </div>
         <button id="ivLiveNow" class="ghost" hidden title="Live answers use this interview's saved answers first">This call is happening now</button>
         <button id="ivStartCall" class="ghost" title="Opens Start call with this interview picked">Start a call for this interview</button>
-        <label class="inline small" id="ivRoundTypeWrap" hidden>Round type<select id="ivRoundType"><option value="">Mixed</option><option value="behavioral">Behavioral</option><option value="technical">Technical</option><option value="design">Design review</option></select></label>
+        <label class="inline small" id="ivRoundTypeWrap" hidden>Round type<select id="ivRoundType"><option value="">Mixed</option><option value="behavioral">Behavioral</option><option value="technical">Technical</option><option value="design">Case or design</option></select></label>
         <button id="ivEdit" class="ghost">Edit details</button>
         <div class="ivround" id="ivRound">
           <span id="ivRoundState" class="muted small"></span>
@@ -326,7 +326,7 @@
   <section id="tab-diagram" class="tab">
     <div class="card" id="picCard">
       <p class="muted picintro">Practice the questions they ask while pointing at a slide, a chart or a drawing. Answer first, then see a model answer.</p>
-      <p id="picKeyNote" class="screennote small" hidden>Pictures need a Claude, Gemini or ChatGPT (OpenAI) API key, or Codex (your ChatGPT plan). You can still practice a picture from your file. Pick it below, type your answer and compare. <button class="linkbtn small" data-keysgo>Add a key in Settings</button> <button class="linkbtn small" data-codexgo>Set up Codex instead</button></p>
+      <p id="picKeyNote" class="screennote small" hidden>Pictures need a Claude, Gemini or ChatGPT (OpenAI) API key. You can still practice a picture from your file. Pick it below, type your answer and compare. <button class="linkbtn small" data-keysgo>Add a key in Settings</button> <button class="linkbtn small" data-codexgo>Set up Codex instead</button></p>
       <p id="picBack" hidden><button id="picBack2" class="linkbtn small">Back to my questions</button> <span id="picBackNote" class="small" role="status"></span></p>
       <p id="picOther" hidden><button id="picOtherBtn" class="linkbtn small">Use a different picture</button></p>
       <ol class="psteps">
@@ -561,7 +561,7 @@
   <section id="tab-settings" class="tab">
     <div class="setlayout" id="setLayout">
     <div class="hero art slim sethero" data-art="settings" data-photo="settings"><div class="herotext"><h2>Make it yours.</h2><p>Keys, AIs, captions and your own photos.</p></div></div>
-    <p class="todonote" id="keysTodo" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span>To do. Add your keys in Keys, so the AI can write answers and hear the call. The amber dot next to Settings goes away when that's done.</span> <button type="button" class="linkbtn small" id="keysTodoGo">Open Keys</button></p>
+    <p class="todonote" id="keysTodo" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span>To do. Add one AI key in Keys, and pick how the app hears calls in Calls and audio. The amber dot next to Settings goes away when that's done.</span> <button type="button" class="linkbtn small" id="keysTodoGo">Open Keys</button></p>
     <div class="setwrap">
     <nav class="setnav" id="setNav" aria-label="Settings sections">
       <input type="search" id="setSearch" class="setsearch" placeholder="Search settings" aria-label="Search settings">
@@ -875,7 +875,7 @@
             <input type="checkbox" id="addonBrief" class="switch" role="switch">
           </label>
           <label class="setrow">
-            <span class="setinfo"><b>Round modes</b><span>Tell the app if a round is behavioral, technical or a design review, and answers take that shape. You set it inside each interview.</span></span>
+            <span class="setinfo"><b>Round modes</b><span>Tell the app if a round is behavioral, technical or a case, and answers take that shape. You set it inside each interview.</span></span>
             <input type="checkbox" id="addonRoundModes" class="switch" role="switch">
           </label>
         </div>

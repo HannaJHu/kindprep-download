@@ -44,6 +44,7 @@ contextBridge.exposeInMainWorld('rm', {
   callTally: () => ipcRenderer.invoke('calls:tally'),
   callsPast: () => ipcRenderer.invoke('calls:past'), // 1.0.14: Past interviews, one row per interview with its result
   callTag: (id, kind) => ipcRenderer.invoke('calls:tag', id, kind),
+  callReport: (id) => ipcRenderer.invoke('calls:report', id), // write the report again after the AI was busy
   callPdf: (id) => ipcRenderer.invoke('calls:pdf', id),
   callAsk: (question) => ipcRenderer.invoke('calls:ask', question), // 0.9: Ask your calls (only the best snippets go to the AI)
   preflight: () => ipcRenderer.invoke('preflight:run'), // 0.9: Check my setup (Deepgram, AI key, answer key, captions)

@@ -1,6 +1,6 @@
 {
   "name": "kindprep",
-  "version": "1.0.18",
+  "version": "1.0.19",
   "description": "Live AI call assistant: answers on top of your call, plus a live speaking coach.",
   "main": "src/main/main.js",
   "private": true,
@@ -57,7 +57,7 @@
       {
         "provider": "github",
         "owner": "HannaJHu",
-        "repo": "kindprep-download",
+        "repo": "Kindprep",
         "releaseType": "release"
       }
     ],

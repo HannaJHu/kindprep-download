@@ -15,6 +15,8 @@ jobs:
       - env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', GOOD: '${{ inputs.version }}', BAD: '${{ inputs.pull_back }}' }
         run: |
           for v in "$GOOD" ${BAD:+"$BAD"}; do [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $v"; exit 1; }; done
+          # 1.0.19 only moves the owner's laptop back to its own page. It must never reach testers.
+          if [ "$GOOD" = "1.0.19" ]; then echo "1.0.19 is not for testers."; exit 1; fi
           gh release view "v$GOOD" --json assets --jq '.assets[].name' | grep -qx latest.yml
           gh release edit "v$GOOD" --prerelease=false --latest
           if [ -n "$BAD" ]; then gh release edit "v$BAD" --prerelease; fi

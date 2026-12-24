@@ -10,7 +10,7 @@
     "dist": "electron-builder --win"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0",
+    "@anthropic-ai/sdk": "^1.23.0",
     "adm-zip": "^0.6.1",
     "electron-updater": "^6.8.11",
     "minisearch": "^7.2.0",

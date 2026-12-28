@@ -2289,11 +2289,11 @@ dialog#privacyDlg > h2, dialog#careDlg > h2 { font: 400 22px/1.25 var(--serif); 
 @media (max-width: 1180px) { #tab-home .card.stats .statline > span { white-space: normal; } }
 #gFacts { width: 100%; resize: vertical; }
 /* 1.0.22: Find my old work */
-#oldDlg { width: min(620px, 92vw); padding: 26px 28px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--text); box-shadow: 0 24px 70px rgba(0,0,0,.28); }
-#oldDlg::backdrop { background: rgba(30,25,20,.45); }
+#oldDlg, #cloudDlg { width: min(620px, 92vw); padding: 26px 28px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--text); box-shadow: 0 24px 70px rgba(0,0,0,.28); }
+#oldDlg::backdrop, #cloudDlg::backdrop { background: rgba(30,25,20,.45); }
 #oldDlg .setrow { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-top: 1px solid var(--line); }
 #oldDlg .setinfo { display: grid; gap: 3px; min-width: 0; }
-#oldDlg .row { margin-top: 18px; }
+#oldDlg .row, #cloudDlg .row { margin-top: 18px; }
 #oldDlg .oldpath { overflow-wrap: anywhere; }
 #oldList .setrow { gap: 14px; }
 #oldWorkRow[hidden] { display: none; }
@@ -2311,3 +2311,7 @@ dialog#privacyDlg > h2, dialog#careDlg > h2 { font: 400 22px/1.25 var(--serif); 
 #newsList { list-style: none; margin: 14px 0 0; padding: 0; } #newsList li { display: grid; gap: 2px; padding: 12px 0; border-top: 1px solid var(--line); } #newsList span { color: var(--muted); }
 #tourClip[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .updatepop { animation: none; } }
+#cloudDlg p { margin: 8px 0; }
+#cloudRow[hidden], #cloudRow [hidden] { display: none; }
+#cloudHome[hidden] { display: none; }
+#oldWorkRow { flex-wrap: wrap; }

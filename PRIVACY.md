@@ -10,7 +10,8 @@ Kindprep is a free test version for Windows. This page says what happens to your
 - Kindprep sends information to other companies so it can work. You use your own keys with them.
 - During a call, the sound of **both sides** goes to Deepgram, unless you pick free speech-to-text on your laptop.
 - The words from a call, and facts about you, go to the AI companies you added keys for.
-- What you save sits on your laptop as plain files. Only your keys are encrypted.
+- What you save sits on your laptop as plain files. Only your keys and your Google sign-in are encrypted.
+- If **you** choose to sign in with Google, a copy of your work also goes into your own Google Drive. This is off until you sign in.
 - You can delete calls, keys, interviews or everything inside the app.
 
 ## What stays on your laptop
@@ -19,7 +20,7 @@ Kindprep keeps its files in `%APPDATA%\Kindprep Beta`.
 
 | What | Encrypted |
 |---|---|
-| Your keys | Yes, by Windows |
+| Your keys, and your Google sign-in if you use it | Yes, by Windows |
 | Your name, facts, resume, voice samples (as text) and settings | No |
 | Calls, with the words of both sides, answers and reports | No |
 | Interviews, questions, answers, practice words, stories, and notes about interviewers | No |
@@ -66,6 +67,18 @@ Kindprep asks GitHub for new versions when it opens and every six hours. The fre
 
 If you click to add an interview to Google Calendar, your browser opens Google with the details filled in. This only happens when you click.
 
+### Google Drive, only if you sign in
+
+You can sign in with Google to keep a copy of your work online. This is off until you turn it on in Settings, Help.
+
+- **What is saved.** Your interviews, answers, facts, resume, voice samples (as text), files, pictures, page photos, settings, Claude chats you brought in, and your calls and reports. Calls hold the words of **everyone** on the call.
+- **What is not saved.** Your AI keys, your Google sign-in, and the speech model.
+- **Where it goes.** Into a hidden folder in your own Google Drive that only Kindprep can open. It uses your Drive space. The maker of Kindprep has no server and cannot see it. Kindprep cannot see your other Drive files.
+- **Is it locked?** Google encrypts it on its computers. Kindprep does not add its own lock, so Google's privacy rules apply.
+- **When it saves.** About a minute after Kindprep opens, then every ten minutes if something changed. Never during a call. It keeps up to ten copies for each computer.
+- **How to stop.** Click Sign out in Settings, Help. The online copy stays until you delete it.
+- **How to delete it.** Hold Delete my online copy in Settings, Help. This deletes the copies from all your computers and signs you out.
+
 Each company has its own rules for how long it keeps what it gets. Kindprep cannot delete what they have. Please read their privacy pages.
 
 ### The Right Ctrl key
@@ -95,7 +108,8 @@ So you can tap Right Ctrl in any app, Kindprep listens for that key across Windo
 
 - **One call.** Open Call reports, open the call, and hold Delete.
 - **One key.** Open Settings, then Keys, and hold Remove key.
-- **Everything.** Open Settings, then Help, and hold Delete everything. Kindprep closes, deletes its files and opens again empty.
+- **Your online copy.** Open Settings, then Help, and hold Delete my online copy.
+- **Everything on this laptop.** Open Settings, then Help, and hold Delete everything. Kindprep closes, deletes its files and opens again empty. An online copy is separate, so delete that first.
 
 Things you saved in other places, like PDFs in Documents, stay there. So do your accounts and keys on each company's website.
 

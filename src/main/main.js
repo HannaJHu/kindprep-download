@@ -6,6 +6,7 @@ const os = require('os');
 const { userDataDir } = require('./migrate-user-data');
 const wipe = require('./wipe');
 const restore = require('./restore');
+const { Cloud } = require('./cloud');
 // The installed app only ever talks to the real services: a computer-wide setting for another AI tool must not send her
 // keys and words to a different server.
 if (app.isPackaged) for (const k of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_BASE_URL', 'GEMINI_BASE_URL', 'GROQ_BASE_URL', 'DEEPGRAM_URL']) delete process.env[k];
@@ -53,6 +54,7 @@ let voice = null; // a sample-answer recording in progress
 
 let panel = null; let ov = null; // ov: the captions and the "Get answer" button (overlay.js)
 let settings = null;
+let cloud = null; // Save my work online
 let call = null; // state of the current call
 
 const NUDGE_GAP_MS = 120000; // at most one live nudge every 2 minutes
@@ -1949,8 +1951,9 @@ function setupIPC() {
   ipcMain.handle('data:wipe', async () => {
     if (call) return { ok: false, error: 'End your call first.' };
     const r = await dialog.showMessageBox(panel, { type: 'warning', buttons: ['Cancel', 'Delete everything'], defaultId: 0, cancelId: 0, title: 'Delete all my data',
-      message: 'Delete everything Kindprep saved on this laptop?', detail: 'Your interviews, answers, calls, facts, files, photos, settings and keys will be gone. This cannot be undone. Kindprep will restart.' });
+      message: 'Delete everything Kindprep saved on this laptop?', detail: 'Your interviews, answers, calls, facts, files, photos, settings and keys will be gone. This cannot be undone. Kindprep will restart.' + (cloud.signedIn ? '\n\nYour online copy in Google Drive stays. To delete it too, click Cancel, then use Delete my online copy first.' : '') });
     if (r.response !== 1) return { ok: false, canceled: true };
+    await cloud.signOut().catch(() => {}); // the online copy stays: it is deleted with its own button
     try { wipe.ask(app.getPath('userData')); } catch { return { ok: false, error: 'That did not work. Close Kindprep, open it and try again.' }; }
     app.relaunch(); app.exit(0); return { ok: true };
   });
@@ -1976,6 +1979,27 @@ function setupIPC() {
     try { restore.ask(livePlace(), dir); } catch { return { ok: false, error: 'That did not work. Close Kindprep, open it and try again.' }; }
     app.relaunch(); app.exit(0); return { ok: true };
   });
+  // ---------- Save my work online (Google Drive), only after signing in ----------
+  const cloudTry = async (fn) => { try { return { ok: true, ...(await fn()) }; } catch (e) { return { ok: false, error: e.kind ? e.message : 'That did not work. Try again.' }; } };
+  ipcMain.handle('cloud:state', () => cloud.state());
+  ipcMain.handle('cloud:signin', () => cloudTry(async () => {
+    await cloud.signIn(); if (panel && !panel.isDestroyed()) { if (panel.isMinimized()) panel.restore(); panel.focus(); }
+    if (!restore.used(await restore.look(livePlace()))) return { empty: true };
+    cloud.save({ byHand: true }).catch(() => {}); return {};
+  }));
+  ipcMain.handle('cloud:cancel', () => { cloud.cancel?.(); });
+  ipcMain.handle('cloud:save', () => cloud.save({ byHand: true }));
+  ipcMain.handle('cloud:copies', () => cloudTry(async () => ({ list: await cloud.copies() })));
+  ipcMain.handle('cloud:use', async (_e, id) => {
+    if (call) return { ok: false, error: 'End your call first.' };
+    const r = await cloudTry(async () => ({ dir: await cloud.fetchCopy(String(id)) })); if (!r.ok) return r;
+    if (call) return { ok: false, error: 'End your call first.' };
+    if (!flushSaved()) return { ok: false, error: 'Kindprep is still saving. Wait a few seconds, then try again.' };
+    try { restore.ask(livePlace(), r.dir); } catch { return { ok: false, error: 'That did not work. Close Kindprep, open it and try again.' }; }
+    app.relaunch(); app.exit(0); return { ok: true };
+  });
+  ipcMain.handle('cloud:signout', () => cloud.signOut());
+  ipcMain.handle('cloud:delete', () => cloud.deleteCopy());
   ipcMain.handle('restore:result', () => restore.result(livePlace()));
   ipcMain.handle('spending:summary', () => spending.summary());
   // Call reports: every saved call, newest first, and one call in full.
@@ -2407,6 +2431,13 @@ app.whenReady().then(() => {
   readMyFiles().catch(() => {});
   app.on('before-quit', () => { spending.flush(); if (!flushSaved()) dialog.showErrorBox('Your last change was not saved', 'Another program is holding the file, like antivirus or a backup app. Your older work is safe.'); });
   onStuck(() => send(panel, 'status', { saveStuck: true }));
+  { // Save my work online. The client ID is added when the installer is built. Without one, none of this shows.
+    const { safeStorage } = require('electron'); const test = app.isPackaged ? '' : process.env.KINDPREP_GOOGLE_URL || '';
+    cloud = new Cloud({ dir: app.getPath('userData'), app: require('../../package.json').name, config: test ? { clientId: 'test-client' } : require('./cloud-config.json'), base: test, busy: () => Boolean(call), openBrowser: (u) => shell.openExternal(u),
+      onState: (s) => send(panel, 'status', { cloud: s }), seal: (t) => { if (!safeStorage.isEncryptionAvailable()) throw new Error('no encryption'); return safeStorage.encryptString(t).toString('base64'); },
+      open: (t) => { try { return safeStorage.decryptString(Buffer.from(t, 'base64')); } catch { return ''; } } });
+    cloud.start(); app.on('will-quit', () => cloud.stop());
+  }
   setupLoopback();
   perf.init(app.getPath('userData'));
   perf.log('app.start', { version: require('../../package.json').version, displays: screen.getAllDisplays().length });

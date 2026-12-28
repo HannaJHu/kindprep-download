@@ -61,8 +61,8 @@
       id: 'hello', clip: 'how', title: 'Know what to say on any call', next: "Let's start",
       html: () => `<p class="lead">Someone asks a question. You press one button. Your own answer shows up on the screen.</p>
         <p>Setup has a few small steps and takes 5 to 10 minutes. You can stop any time, and it remembers where you were.</p>
-        <p class="small">Used Kindprep before? <button id="gOld" class="linkbtn" type="button">Find my old work</button></p>`,
-      after: () => $('gOld').addEventListener('click', () => { dlg.close(); window.OldWork.open(); }),
+        <p class="small">Used Kindprep before? <button id="gOld" class="linkbtn" type="button">Find my old work</button><span id="gCloudBox" hidden> or <button id="gCloud" class="linkbtn" type="button">sign in with Google</button></span></p>`,
+      after: () => { $('gOld').addEventListener('click', () => { dlg.close(); window.OldWork.open(); }); $('gCloudBox').hidden = !window.Cloud?.on; $('gCloud').addEventListener('click', () => { dlg.close(); window.Cloud.ask(); }); },
     },
     {
       id: 'you', title: 'First, who are you?',

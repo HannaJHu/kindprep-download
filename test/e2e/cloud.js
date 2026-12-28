@@ -1,0 +1,27 @@
+// Save my work online, in the real app with a pretend Google: sign in, save, a new computer gets it all back.
+const Q = require('./lib.js'); const { app, shell, safeStorage } = require('electron'); const fs = require('fs'); const path = require('path'); const { check: c, wait } = Q; const { google } = require('./google.js');
+const docs = fs.mkdtempSync(path.join(require('os').tmpdir(), 'kp-docs-')); for (const p of ['documents', 'desktop', 'downloads', 'home']) app.setPath(p, docs);
+let relaunched = 0; const quit = app.exit.bind(app); app.relaunch = () => { relaunched++; }; app.exit = () => {}; setTimeout(() => { app.exit = quit; }, 55000).unref();
+safeStorage.isEncryptionAvailable = () => true; safeStorage.encryptString = (t) => Buffer.from(t).reverse(); safeStorage.decryptString = (b) => Buffer.from(b).reverse().toString(); // no key ring on the test computer
+const g = google(); const photo = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cfc00000030101004f1d1e5c0000000049454e44ae426082', 'hex');
+Q.seed({ settings: { ...Q.READY, photos: { home: 'home-1.png' } }, interviews: { interviews: [{ id: 'iv1', company: 'City Hospital', stage: 'final', questions: [{ id: 'q1', text: 'Why nursing?', attempts: [], answer: { full: 'I like helping people.', cues: ['helping people'], approved: true } }] }], stories: [], drills: {} } });
+fs.mkdirSync(path.join(Q.ud, 'photos'), { recursive: true }); fs.writeFileSync(path.join(Q.ud, 'photos', 'home-1.png'), photo);
+g.listen().then(() => { process.env.KINDPREP_GOOGLE_URL = g.url;
+  Q.start(async ({ win, js, until, shot }) => {
+    if (process.env.SIZE) { const [w, h] = process.env.SIZE.split('x').map(Number); win.setSize(w, h); } if (process.env.DARK) await js("save({theme:'dark'});true");
+    shell.openExternal = async (u) => { g.browser(u).catch(() => {}); }; const R = Q.req('restore.js'); const live = app.getPath('userData');
+    await js("$('guide').open&&$('guide').close();showTab('settings');setSection('help');$('cloudRow').scrollIntoView();true"); c(await js("!$('cloudRow').hidden && !$('cloudIn').hidden && $('cloudNow').hidden"), 'the row shows, signed out'); await shot('out');
+    await js("$('cloudIn').click();true"); c(await js("$('cloudDlg').open && /everyone on the call/.test($('cloudText').textContent) && /AI keys/.test($('cloudText').textContent)"), 'says what is saved before signing in'); await shot('ask'); c(g.files.size === 0, 'nothing is sent before that');
+    await js("$('cloudGo').click();true"); c(await until(() => js("/You are signed in/.test($('cloudTitle').textContent)")), 'signed in'); c(await until(() => js("/Last saved today/.test($('cloudSaved').textContent)")), `saved: ${await js("$('cloudSaved').textContent")}`); await js("$('cloudClose').click();$('cloudRow').scrollIntoView();true"); await shot('in'); c(await js("/sam@example.com/.test($('cloudWho').textContent)"), 'shows the account');
+    fs.writeFileSync(path.join(live, 'calls', 'new.json'), '{"at":1}'); g.puts.length = 0; await js("$('cloudNow').click();true"); await until(async () => g.puts.length >= 2); await wait(300); const hash = (f) => `b-${require('crypto').createHash('sha256').update(fs.readFileSync(path.join(live, f))).digest('hex')}`; c(g.puts.includes(hash('calls/new.json')) && !g.puts.includes(hash('photos/home-1.png')) && !g.puts.includes(hash('interviews.json')), `only what changed is sent (${g.puts.length} files)`);
+    c(await js("getComputedStyle($('cloudRow')).display!=='none' && document.documentElement.scrollWidth<=innerWidth"), 'fits the window');
+    // A new computer: the same app with nothing in it.
+    await js("$('cloudOut').click();true"); c(await until(() => js("!$('cloudIn').hidden")), 'signed out'); c(await until(async () => g.refresh.size === 0), 'Google forgets the sign-in'); const had = g.names('s-').length;
+    for (const f of ['interviews.json', 'settings.json', 'calls', 'photos']) fs.rmSync(path.join(live, f), { recursive: true, force: true }); fs.writeFileSync(path.join(live, 'settings.json'), JSON.stringify({ settingsVersion: 7, privacySeen: '2026-12' }));
+    await js("$('cloudIn').click();$('cloudGo').click();true"); c(await until(() => js("$('oldDlg').open && !!document.querySelector('[data-old]')"), 9000), 'an empty app is offered the online copy'); const txt = await js("$('oldDlg').innerText"); c(/1 interview, 1 question, .*your facts/.test(txt.replace(/\s+/g, ' ')), txt.replace(/\s+/g, ' ')); await shot('copies'); c(g.names('s-').length === had, 'the empty app saved nothing over it');
+    await js("document.querySelector('[data-old]').click();true"); await until(async () => relaunched, 9000); c(relaunched === 1, 'restarts'); const r = R.restoreIfAsked(live); c(r?.ok, 'swapped in');
+    c(fs.readFileSync(path.join(live, 'photos', 'home-1.png')).equals(photo) && /City Hospital/.test(fs.readFileSync(path.join(live, 'interviews.json'), 'utf8')) && /home-1/.test(fs.readFileSync(path.join(live, 'settings.json'), 'utf8')) && fs.existsSync(path.join(live, 'calls', 'new.json')), 'photo, answers, settings and calls are back');
+    await js("$('oldDlg').close();true"); g.refresh.clear(); g.access.clear(); await js("$('cloudNow').click();true"); c(await until(() => js("$('cloudIn').textContent==='Sign in again' && !$('cloudIn').hidden"), 9000), `Google signed out: ${await js("$('cloudSaved').textContent")}`);
+    c(!Q.errors.length, `no errors ${Q.errors.slice(0, 3).join(' | ')}`); app.exit = quit;
+  });
+});

@@ -32,6 +32,10 @@ contextBridge.exposeInMainWorld('rm', {
   findOldWork: (ifEmpty = false) => ipcRenderer.invoke('restore:find', ifEmpty), // 1.0.22
   pickOldWork: () => ipcRenderer.invoke('restore:pick'),
   useOldWork: (dir) => ipcRenderer.invoke('restore:use', dir),
+  cloud: { // Save my work online
+    state: () => ipcRenderer.invoke('cloud:state'), signIn: () => ipcRenderer.invoke('cloud:signin'), cancel: () => ipcRenderer.invoke('cloud:cancel'), save: () => ipcRenderer.invoke('cloud:save'),
+    copies: () => ipcRenderer.invoke('cloud:copies'), use: (id) => ipcRenderer.invoke('cloud:use', id), signOut: () => ipcRenderer.invoke('cloud:signout'), deleteCopy: () => ipcRenderer.invoke('cloud:delete'),
+  },
   oldWorkResult: () => ipcRenderer.invoke('restore:result'),
   deleteAllData: () => ipcRenderer.invoke('data:wipe'), // 1.0.17
   copyDiagnostics: () => ipcRenderer.invoke('diag:copy'),

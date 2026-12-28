@@ -39,6 +39,7 @@ function startHost() {
       else { lastError = m.error || 'unknown'; if (!ready) fallback(); }
     }
   });
+  host.on('error', () => {}); // 'exit' follows and starts it again
   host.on('exit', () => {
     host = null;
     if (!ready) { fallback(); return; }

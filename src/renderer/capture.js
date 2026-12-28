@@ -101,8 +101,8 @@ const Capture = {
     this.gate = new EchoGate(); this.gate.enabled = this.echoFilter;
     try { await this.ctx.resume(); } catch { /* resumes on first sound */ }
     if (stale(mic)) { sysP?.then((s) => stale(s)).catch(() => {}); return false; } // stopped while starting
-    this.streams = [mic];
-    this.attach(mic, 'me', onLevel, () => { mark('firstSound'); });
+    this.streams = [mic]; this.onLevel = onLevel; this.onWarn = onWarn;
+    this.attach(mic, 'me', onLevel, () => { mark('firstSound'); }); this.watch(mic, 'me', run); this.devices().then((d) => { this.known = d; });
     mark('live');
     if (micOnly) { this.report(label, steps); return true; }
 
@@ -112,7 +112,7 @@ const Capture = {
       if (stale(sys)) return;
       if (!sys.getAudioTracks().length) { sys.getTracks().forEach((t) => t.stop()); throw new Error('No system audio. Windows 10 or newer is needed.'); }
       this.streams.push(sys);
-      this.attach(new MediaStream(sys.getAudioTracks()), 'them', onLevel);
+      this.attach(new MediaStream(sys.getAudioTracks()), 'them', onLevel); this.watch(sys, 'them', run);
     }).catch((e) => {
       if (run !== this.run) return;
       steps.systemFailed = true;
@@ -120,6 +120,32 @@ const Capture = {
     }).finally(() => this.report(label, steps));
     return true;
   },
+
+  // A headset was unplugged or changed, or Windows took the device away: open that one again and carry on. The call never stops.
+  watch(stream, speaker, run) { stream.getAudioTracks()[0]?.addEventListener('ended', () => { if (run === this.run) this.reopen(speaker, 300); }); },
+  // The default mic and speaker right now, to tell when Windows switched to another one.
+  async devices() { try { const l = await navigator.mediaDevices.enumerateDevices(); const of = (k) => { const d = l.find((x) => x.kind === k && x.deviceId === 'default') || l.find((x) => x.kind === k); return d ? `${d.label}|${d.groupId}` : ''; }; return { me: of('audioinput'), them: of('audiooutput') }; } catch { return null; } },
+  again: {}, // speaker -> timer
+  reopen(speaker, ms = 0, tries = 0) {
+    const run = this.run; if (!this.streams.length) return; clearTimeout(this.again[speaker]);
+    this.again[speaker] = setTimeout(async () => {
+      if (run !== this.run) return; let s = null;
+      try {
+        s = speaker === 'me' ? await navigator.mediaDevices.getUserMedia(MIC) : await navigator.mediaDevices.getDisplayMedia(SYS);
+        s.getVideoTracks().forEach((t) => t.stop()); if (!s.getAudioTracks().length) throw new Error('no sound');
+      } catch {
+        s?.getTracks().forEach((t) => t.stop()); if (run !== this.run) return;
+        if (tries === 1) this.onWarn?.(speaker === 'me' ? "Kindprep can't use your mic right now. Plug one in, and it carries on by itself." : "Can't hear their side right now. It keeps trying by itself.");
+        this.reopen(speaker, Math.min(5000, 1000 * (tries + 1)), tries + 1); return;
+      }
+      if (run !== this.run) { s.getTracks().forEach((t) => t.stop()); return; }
+      this.detach(speaker); this.streams.push(s); this.attach(new MediaStream(s.getAudioTracks()), speaker, this.onLevel); this.watch(s, speaker, run);
+      try { await this.ctx.resume(); } catch { /* resumes on first sound */ }
+      window.rm?.perf?.('audio.reopen', { label: speaker, tries, at: Date.now() }); if (tries > 1) this.onWarn?.('');
+    }, ms);
+  },
+  detach(speaker) { const p = this.parts?.[speaker]; if (!p) return; for (const n of p.nodes) { try { n.disconnect(); } catch { /* gone */ } if (n.port) n.port.onmessage = null; } this.nodes = this.nodes.filter((n) => !p.nodes.includes(n));
+    const old = this.streams.filter((s) => s.getAudioTracks().some((t) => p.tracks.includes(t))); old.forEach((s) => s.getTracks().forEach((t) => t.stop())); this.streams = this.streams.filter((s) => !old.includes(s)); },
 
   // One perf line per start, a few seconds in (so the first-sound time is in it).
   report(label, steps) {
@@ -155,11 +181,12 @@ const Capture = {
       onLevel?.(speaker, Math.min(1, level * 4)); // the meter shows only what counts as you
     };
     src.connect(node);
-    this.nodes.push(src, node);
+    this.nodes.push(src, node); (this.parts ||= {})[speaker] = { nodes: [src, node], tracks: stream.getAudioTracks() };
   },
 
   // Turns the mic off. The audio engine stays loaded (paused) so the next Start is quick.
   stop() {
+    Object.values(this.again).forEach(clearTimeout); this.parts = {};
     this.run++; // cancels a start that is still waiting for the mic
     const p = this.pending; this.pending = null; // opened early (Start call) but never started: turn those off too
     if (p) [p.micP, p.sysP].forEach((x) => x?.then((st) => st.getTracks().forEach((t) => t.stop())).catch(() => {}));
@@ -171,3 +198,9 @@ const Capture = {
   },
 };
 window.Capture = Capture;
+// Windows switched to another mic or speaker (a headset went in or out): follow it.
+let devTimer = 0;
+navigator.mediaDevices.addEventListener('devicechange', () => { clearTimeout(devTimer); devTimer = setTimeout(async () => {
+  if (!Capture.streams.length) return; const d = await Capture.devices(); const was = Capture.known; if (!d || !was) return; Capture.known = d;
+  if (d.me !== was.me) Capture.reopen('me'); if (d.them !== was.them && Capture.parts?.them) Capture.reopen('them');
+}, 1200); });

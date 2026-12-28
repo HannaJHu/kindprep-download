@@ -1,7 +1,7 @@
 // Settings and secret keys, saved in the app's user-data folder.
 // Keys are encrypted with Electron safeStorage (Windows DPAPI).
 const fs = require('fs');
-const { readSaved, remember, keepDamaged } = require('./safefile');
+const { readSaved, writeSaved, keepDamaged } = require('./safefile');
 const path = require('path');
 const { app, safeStorage } = require('electron');
 const { keepOldRules } = require('./swaps');
@@ -62,6 +62,8 @@ const DEFAULTS = {
   retiredModels: [],               // models a service said are gone; never offered again
   arenaWins: {},                   // { model: number of times you picked it }
   theme: 'light',                 // 'light' | 'dark'
+  guideStep: '',                   // the setup step they stopped at
+  tourDone: false,                 // the spotlight tour was played or skipped
   setupDone: false,                // the setup guide was finished or skipped
   triggerRightCtrl: true,     // tap Right Ctrl alone (needs uiohook-napi)
   triggerMouseButton: 0,      // 0 = off, 4 or 5 = mouse side button, 3 = middle
@@ -114,13 +116,7 @@ function readJSON(file, fallback) {
 }
 
 // Writes a file safely: write a temp copy first, then swap it in, so a crash mid-save can't empty your settings.
-function writeSafe(file, text) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, text);
-  fs.renameSync(tmp, file);
-  remember(file, text);
-}
+const writeSafe = (file, text) => writeSaved(file, text); // never throws in a call, see safefile.js
 
 function getSettings() {
   const saved = readJSON(settingsFile(), {});

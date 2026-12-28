@@ -4,177 +4,245 @@
   const $ = (id) => document.getElementById(id);
   const api = window.rm;
   const dlg = $('guide'); const body = $('guideBody');
-  let step = 0;
+  let step = 0; let busy = false; let offs = []; // offs: things to stop when a step is left (the mic, listeners)
 
-  const keyField = (id, label, placeholder) => `<label>${label}<input id="${id}" type="password" placeholder="${placeholder}"></label>`;
-  const link = (url, text) => `<button type="button" class="linkbtn" data-go="${url}">${text}</button>`;
-  // What is still missing, in plain words.
-  const left = () => { const S = window.RM.S || {}; const k = window.RM.KEYS || {}; return [!hasAi() && 'An AI key', (S.sttEngine === 'deepgram' ? !k.deepgram : !window.RM.MODEL.ready) && (window.RM.MODEL.busy ? 'Speech-to-text (still downloading)' : 'Speech-to-text'), (S.factSheet || '').trim().length < 200 && 'More about you in My facts'].filter(Boolean); };
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const keyField = (id, label, placeholder) => `<label>${label}<input id="${id}" type="password" autocomplete="off" placeholder="${placeholder}"></label>`;
+  const link = (url, text, cls = 'linkbtn') => `<button type="button" class="${cls}" data-go="${url}">${text}</button>`;
+  const first = () => (window.RM.S?.userName || '').trim().split(/\s+/)[0];
   const hasAi = () => { const k = window.RM.KEYS || {}; return Boolean(k.anthropic || k.groq || k.gemini || k.openai); };
+  const canHear = () => (window.RM.S?.sttEngine === 'deepgram' ? Boolean(window.RM.KEYS?.deepgram) : Boolean(window.RM.MODEL.ready));
+  const say = (id, text, cls = 'muted') => { const m = $(id); if (m) { m.textContent = text; m.className = cls; } };
   // Returns true when saved, false when it could not be saved, and null when the box was empty.
   async function saveKey(name, inputId, msgId) {
-    const v = $(inputId).value.trim(); if (!v) return null;
+    const v = $(inputId)?.value.trim(); if (!v) return null;
     const r = await api.setKey(name, v);
-    $(msgId).textContent = r.ok ? 'Saved.' : (r.error || 'Could not save.');
-    $(msgId).className = r.ok ? 'ok-msg' : 'warn-msg';
-    if (r.ok) $(inputId).value = ''; // a bad paste stays in the box with the reason next to it, so she can fix it
+    say(msgId, r.ok ? 'Saved.' : (r.error || 'Could not save.'), r.ok ? 'ok-msg' : 'warn-msg');
+    if (r.ok && $(inputId)) $(inputId).value = ''; // a bad paste stays in the box with the reason next to it, so they can fix it
     await window.RM.refreshKeys();
     return r.ok;
+  }
+  // Saves the pasted AI keys and really tries each one, so a wrong key is found now and not in a call.
+  async function checkAiKeys() {
+    await window.RM.save({ geminiKind: $('gKind').value });
+    const added = [];
+    for (const [n, id, t] of [['groq', 'gKeyQ', 'groq'], ['anthropic', 'gKeyA', 'claude'], ['gemini', 'gKeyG', 'gemini'], ['openai', 'gKeyO', 'openai']]) {
+      const r = await saveKey(n, id, 'gMsgA'); if (r === false) return false; if (r) added.push([n, t]);
+    }
+    if (added.length) {
+      say('gMsgA', 'Checking your key...');
+      const r = await api.testKeys(); const bad = added.find(([, t]) => r[t] && !r[t].ok);
+      if (bad) { say('gMsgA', `That key didn't work. ${r[bad[1]].msg} Copy it again and paste it here.`, 'warn-msg'); return false; }
+      if (!window.RM.KEYS.anthropic) await api.setAiPlan('cheapest'); // no Claude key: use the AI they do have
+      say('gMsgA', '✓ It works. Click Next.', 'ok-msg');
+    }
+    return true;
+  }
+  // A whole key was pasted: check it right away, no extra click.
+  const onPaste = (id, check) => $(id).addEventListener('input', () => { clearTimeout(onPaste.t); if ($(id).value.trim().length > 25) onPaste.t = setTimeout(async () => { if (busy || !$(id)?.value.trim()) return; lock(true); try { await check(); } finally { lock(false); } }, 350); });
+  const lock = (on) => { busy = on; $('gNext').disabled = on; $('gBack').disabled = on; $('gSkip').disabled = on; };
+
+  function modelLine() {
+    const M = window.RM.MODEL; const bar = $('gBar'); if (!$('gLocal')) return;
+    bar.hidden = !M.busy; bar.value = M.pct || 0; $('gLocal').hidden = M.busy || (M.ready && window.RM.S?.sttEngine === 'local');
+    if (M.busy) say('gMsgL', `Downloading, ${M.pct || 0}%. You can click Next while it runs.`);
+    else if (M.ready && window.RM.S?.sttEngine === 'local') say('gMsgL', '✓ Ready. Kindprep can hear you.', 'ok-msg');
+    else if (M.failed) say('gMsgL', 'The download stopped. Check your internet, then try again.', 'warn-msg');
+    $('gLocal').textContent = M.failed ? 'Try again' : 'Get the free one';
   }
 
   const STEPS = [
     {
-      title: 'Welcome to Kindprep',
-      html: () => `<p class="lead">Kindprep listens to your calls and shows you what to say, in your own voice. Let's set it up together. It takes about 10 minutes.</p>
-        <p>First, tell it a little about you.</p>
-        <label>Your name<input id="gName" type="text" maxlength="60" autocomplete="off" placeholder="Sam Lee"></label>
-        <label>What you do or study<input id="gField" type="text" maxlength="80" autocomplete="off" placeholder="nursing student"></label>
-        <p class="muted small">Answers and practice questions will fit this field. You can change it any time in Settings.</p>`,
-      after: () => { $('gName').value = window.RM.S?.userName || ''; $('gField').value = window.RM.S?.field || ''; },
-      next: async () => { await window.RM.save({ userName: $('gName').value.trim(), field: $('gField').value.trim() }); return true; },
+      id: 'hello', clip: 'how', title: 'Know what to say on any call', next: "Let's start",
+      html: () => `<p class="lead">Someone asks a question. You press one button. Your own answer shows up on the screen.</p>
+        <p>Setup has a few small steps and takes about 5 minutes. You can stop any time, and it remembers where you were.</p>`,
     },
     {
-      title: 'Pick who writes your answers',
-      html: () => `<p class="lead">You need one key. A key is like a password that lets Kindprep use an AI for you. You pay the AI company, never Kindprep.</p>
-        <p><b>Free to start, Groq.</b> Sign in, click <b>Create API Key</b>, copy it and paste it here. ${link('https://console.groq.com/keys', 'Open Groq')}</p>
+      id: 'you', title: 'First, who are you?',
+      art: () => '<div class="gprev"><span class="muted small">Your first practice question</span><p id="gPrev"></p></div>',
+      html: () => `<p class="lead">So the questions and answers fit you.</p>
+        <label>Your name<input id="gName" type="text" maxlength="60" autocomplete="off" placeholder="Sam Lee"></label>
+        <label>What you do or study<input id="gField" type="text" maxlength="80" autocomplete="off" placeholder="nursing student"></label>`,
+      after: () => {
+        $('gName').value = window.RM.S?.userName || ''; $('gField').value = window.RM.S?.field || '';
+        const show = () => { const n = $('gName').value.trim().split(/\s+/)[0]; const f = $('gField').value.trim(); $('gPrev').textContent = `Hi${n ? ` ${n}` : ''}! ${f ? `What made you pick ${/student|major/i.test(f) ? f.replace(/\b(student|major)\b/gi, '').trim() || 'your field' : `your work (${f})`}?` : 'Tell me about yourself.'}`; };
+        $('gName').addEventListener('input', show); $('gField').addEventListener('input', show); show();
+      },
+      run: async () => { await window.RM.save({ userName: $('gName').value.trim(), field: $('gField').value.trim() }); return true; },
+    },
+    {
+      id: 'ai', clip: 'key', skip: 'Do this later', title: () => `${first() ? `${esc(first())}, let's` : "Let's"} get your free AI key`,
+      html: () => `<p class="lead">A key lets Kindprep use an AI for you. Groq gives you one for free, with no card.</p>
+        <ol class="gsteps"><li>${link('https://console.groq.com/keys', 'Open Groq', 'primary')} and sign in.</li><li>Click <b>Create API Key</b>, name it anything, then click <b>Copy</b>.</li><li>Come back and paste it here.</li></ol>
         ${keyField('gKeyQ', 'Groq key', 'gsk_...')}
-        <p><b>Best answers, Claude.</b> Costs about 1 cent an answer. Add $5 under Billing, then make a key. A Claude Pro plan doesn't include one. ${link('https://console.anthropic.com/settings/keys', 'Open Claude')}</p>
-        ${keyField('gKeyA', 'Claude API key', 'sk-ant-...')}
-        <details class="setfold"><summary>Use Gemini or ChatGPT instead</summary>
+        <p id="gMsgA" class="muted" role="status">${hasAi() ? '✓ You already have a key. Click Next.' : ''}</p>
+        <details class="setfold"><summary>Use Claude, Gemini or ChatGPT instead</summary>
+          <p><b>Claude writes the best answers.</b> It costs about 1 cent an answer. Add $5 under Billing, then make a key. A Claude Pro plan doesn't include one. ${link('https://console.anthropic.com/settings/keys', 'Open Claude')}</p>
+          ${keyField('gKeyA', 'Claude API key', 'sk-ant-...')}
           <p><b>Gemini.</b> Don't use a free Gemini key for private things. Google may use what you send. ${link('https://aistudio.google.com/apikey', 'Open Google AI Studio')}</p>
           ${keyField('gKeyG', 'Gemini key', 'Paste your Gemini key')}
           <label>This key is from<select id="gKind"><option value="studio">Google AI Studio</option><option value="vertex">Google Cloud express mode</option></select></label>
           <p><b>ChatGPT.</b> A ChatGPT plan is not an API key. You need credit under Billing. ${link('https://platform.openai.com/api-keys', 'Open OpenAI')}</p>
           ${keyField('gKeyO', 'OpenAI API key', 'sk-...')}
-        </details>
-        <p id="gMsgA" class="muted" role="status">${hasAi() ? 'You already saved a key.' : ''}</p>
-        <p class="muted small">At $2 a day, Kindprep stops using paid AIs until tomorrow. You can change that in Settings. These are estimates, so also check your bill on each company's site.</p>`,
-      after: () => { $('gKind').value = window.RM.S?.geminiKind || 'studio'; },
-      next: async () => {
-        await window.RM.save({ geminiKind: $('gKind').value });
-        const added = [];
-        for (const [n, id, t] of [['groq', 'gKeyQ', 'groq'], ['anthropic', 'gKeyA', 'claude'], ['gemini', 'gKeyG', 'gemini'], ['openai', 'gKeyO', 'openai']]) {
-          const r = await saveKey(n, id, 'gMsgA'); if (r === false) return false; if (r) added.push([n, t]);
-        }
-        if (added.length) {
-          // Really try each new key, so a wrong one is found now and not in a call.
-          $('gMsgA').textContent = 'Checking your key...'; $('gMsgA').className = 'muted';
-          const r = await api.testKeys();
-          const bad = added.find(([, t]) => r[t] && !r[t].ok);
-          if (bad) { $('gMsgA').textContent = `That key didn't work. ${r[bad[1]].msg} Paste it again, or click Skip for now.`; $('gMsgA').className = 'warn-msg'; return false; }
-        }
-        if (!hasAi()) { $('gMsgA').textContent = 'Paste at least one key, or click Skip for now.'; $('gMsgA').className = 'warn-msg'; return false; }
-        if (added.length && !window.RM.KEYS.anthropic) await api.setAiPlan('cheapest'); // no Claude key: use the AI they do have
+          <p class="muted small">Kindprep stops using paid AIs at $2 a day. You can change that in Settings. This is an estimate, so also check your bill on each company's site.</p>
+        </details>`,
+      after: () => { $('gKind').value = window.RM.S?.geminiKind || 'studio'; for (const id of ['gKeyQ', 'gKeyA', 'gKeyG', 'gKeyO']) onPaste(id, checkAiKeys); },
+      run: async () => {
+        if (await checkAiKeys() === false) return false;
+        if (!hasAi()) { say('gMsgA', 'Paste a key first, or click Do this later.', 'warn-msg'); $('gKeyQ').focus(); return false; }
         return true;
       },
     },
     {
-      title: 'Let it hear the call',
-      html: () => `<p class="lead">Speech-to-text turns voices into words. Deepgram hears best, and new accounts get $200 of free credit.</p>
-        <ol><li>Sign up at Deepgram. ${link('https://console.deepgram.com', 'Open Deepgram')}</li><li>Click <b>API Keys</b>, create one, and copy it.</li><li>Paste it here.</li></ol>
-        ${keyField('gKeyD', 'Deepgram key', 'Paste your Deepgram key')}<p id="gMsgD" class="muted" role="status">${window.RM.KEYS.deepgram ? 'Already saved.' : ''}</p>
-        <p><b>No Deepgram? Use the free one.</b> It runs on this laptop, so the sound never leaves it. It hears a little less well and needs one 310 MB download.</p>
-        <div class="row"><button id="gLocal" type="button" class="ghost">Use the free one on this laptop</button></div><p id="gMsgL" class="muted" role="status">${window.RM.S?.sttEngine === 'local' ? (window.RM.MODEL.ready ? 'You picked the free one, and it is ready.' : window.RM.MODEL.busy ? 'Downloading now.' : 'You picked the free one, but it is not downloaded yet.') : ''}</p>`,
-      after: () => $('gLocal').addEventListener('click', async () => {
-        $('gLocal').disabled = true; if (window.RM.MODEL.ready) { await window.RM.save({ sttEngine: 'local' }); $('gLocal').disabled = false; $('gMsgL').className = 'ok-msg'; $('gMsgL').textContent = 'Ready. Kindprep can hear you.'; return; }
-        $('gMsgL').className = 'muted'; $('gMsgL').textContent = 'Downloading. This can take a few minutes. You can click Next while it runs.';
-        const r = await window.RM.getModel(); const m = $('gMsgL'); if (!m) return; // she is on another step by now
-        $('gLocal').disabled = false; m.className = r.ok ? 'ok-msg' : 'warn-msg'; m.textContent = r.ok ? 'Ready. Kindprep can hear you.' : `The download stopped. ${r.error} Click the button to try again.`;
-      }),
-      next: async () => {
+      id: 'hear', clip: 'hear', skip: 'Do this later', title: 'Let it turn voices into words',
+      html: () => `<p class="lead">The free one runs on this laptop, so the sound never leaves it. It is one 310 MB download.</p>
+        <div class="row"><button id="gLocal" type="button" class="primary">Get the free one</button></div>
+        <progress id="gBar" max="100" value="0" aria-label="Download" hidden></progress>
+        <p id="gMsgL" class="muted" role="status"></p>
+        <details class="setfold"><summary>Want better hearing? Use Deepgram</summary>
+          <p>It hears a little better and faster. New accounts get free credit. Sound from your calls goes to Deepgram.</p>
+          <ol><li>${link('https://console.deepgram.com', 'Open Deepgram')} and sign up.</li><li>Click <b>API Keys</b>, create one, and copy it.</li><li>Paste it here.</li></ol>
+          ${keyField('gKeyD', 'Deepgram key', 'Paste your Deepgram key')}<p id="gMsgD" class="muted" role="status">${window.RM.KEYS.deepgram ? '✓ Already saved.' : ''}</p></details>`,
+      after: () => {
+        modelLine(); const t = setInterval(modelLine, 500); offs.push(() => clearInterval(t));
+        $('gLocal').addEventListener('click', async () => { if (window.RM.MODEL.ready) await window.RM.save({ sttEngine: 'local' }); else window.RM.getModel(); modelLine(); });
+        onPaste('gKeyD', STEPS.find((x) => x.id === 'hear').deepgram);
+      },
+      deepgram: async () => {
         const r = await saveKey('deepgram', 'gKeyD', 'gMsgD'); if (r === false) return false;
         if (r) {
-          await window.RM.save({ sttEngine: 'deepgram' });
-          $('gMsgD').textContent = 'Checking your key...'; const t = await api.testKeys();
-          if (t.deepgram && !t.deepgram.ok) { $('gMsgD').textContent = `That key didn't work. ${t.deepgram.msg}`; $('gMsgD').className = 'warn-msg'; return false; }
+          say('gMsgD', 'Checking your key...'); const t = await api.testKeys();
+          if (t.deepgram && !t.deepgram.ok) { say('gMsgD', `That key didn't work. ${t.deepgram.msg}`, 'warn-msg'); return false; }
+          await window.RM.save({ sttEngine: 'deepgram' }); say('gMsgD', '✓ It works. Click Next.', 'ok-msg');
         }
+        return true;
+      },
+      run: async () => {
+        if (await STEPS.find((x) => x.id === 'hear').deepgram() === false) return false;
+        if (!canHear() && !window.RM.MODEL.busy) { say('gMsgL', 'Click Get the free one, or click Do this later.', 'warn-msg'); return false; }
         return true;
       },
     },
     {
-      title: 'Bring in your Claude chats (optional)',
-      html: () => `<p class="lead">This is how Kindprep learns about you, from chats you already had. No Claude account? Skip this.</p>
-        <ol><li>On claude.ai in a web browser, open <b>Settings</b>, then <b>Privacy</b>, then <b>Export data</b>.</li>
-        <li>You get an email with a download link. Download the .zip file. If there are several (000, 001 ...), download them all.</li>
-        <li>Click the first button and pick the .zip file. If there are several, hold <b>Ctrl</b> and click each one.</li>
-        <li>Already unzipped it? Click the second button and pick that folder instead.</li></ol>
-        <div class="row"><button id="gImport" class="primary">Import .zip files</button><button id="gImportFolder" class="ghost">Import an unzipped folder</button></div>
-        <p id="gMsgI" class="muted"></p>
-        <p class="muted small">Email not here yet? Click "Skip for now". Home will remind you.</p>`,
+      id: 'mic', skip: 'Skip', title: 'Say hello',
+      art: () => `<div class="gmic" id="gMic" role="img" aria-label="Your mic level">${'<b></b>'.repeat(17)}</div>`,
+      html: () => `<p class="lead">The bars should move when you talk. Nothing is saved or sent.</p>
+        <p id="gMsgM" class="muted" role="status">Turning on your mic...</p>
+        <div class="row" id="gMicFix" hidden><button type="button" class="ghost" id="gMicAgain">Try again</button>${link('ms-settings:privacy-microphone', 'Open Windows mic settings')}${link('ms-settings:sound', 'Pick another mic')}</div>`,
       after: () => {
-        const run = async (kind) => {
-          $('gMsgI').textContent = 'Reading. Big exports can take a minute...'; $('gMsgI').className = 'muted';
-          const r = await api.lib.importExport(kind);
-          $('gMsgI').textContent = r.canceled ? '' : r.ok ? `Done. You now have ${r.chats} ${r.chats === 1 ? 'chat' : 'chats'} in your library.` : r.error;
-          if (r.ok) { window.RM.showCatalog(await api.lib.catalog()); window.RM.refreshHome(); }
-          $('gMsgI').className = r.ok ? 'ok-msg' : 'muted';
+        let stop = () => {}; offs.push(() => stop());
+        const start = async () => {
+          stop(); $('gMicFix').hidden = true; say('gMsgM', 'Turning on your mic...'); let gone = false; let raf = 0; let stream = null; let ctx = null;
+          stop = () => { gone = true; cancelAnimationFrame(raf); clearTimeout(quiet); stream?.getTracks().forEach((t) => t.stop()); ctx?.close().catch(() => {}); };
+          let quiet = 0;
+          try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { if (!gone) { say('gMsgM', "Kindprep can't use a mic. Plug one in, or let desktop apps use your mic in Windows.", 'warn-msg'); $('gMicFix').hidden = false; } return; }
+          if (gone) { stream.getTracks().forEach((t) => t.stop()); return; }
+          ctx = new AudioContext(); const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.fftSize);
+          const bars = [...$('gMic').children]; const name = stream.getAudioTracks()[0]?.label || 'your mic'; let loud = 0; let ok = false; say('gMsgM', `Listening on ${name}. Say hello.`);
+          quiet = setTimeout(() => { if (!ok) { say('gMsgM', `It hears nothing yet on ${name}. Talk louder, or pick another mic.`, 'warn-msg'); $('gMicFix').hidden = false; } }, 7000);
+          const draw = () => {
+            an.getByteTimeDomainData(buf); let v = 0; for (const x of buf) v = Math.max(v, Math.abs(x - 128) / 128);
+            bars.forEach((b, i) => { b.style.transform = `scaleY(${Math.max(0.08, Math.min(1, v * 2.4 * (1 - Math.abs(i - 8) / 11)))})`; });
+            if (v > 0.06) loud++; if (loud > 12 && !ok) { ok = true; $('gMicFix').hidden = true; say('gMsgM', '✓ I can hear you. Click Next.', 'ok-msg'); }
+            raf = requestAnimationFrame(draw);
+          }; draw();
         };
-        $('gImport').addEventListener('click', () => run('files'));
-        $('gImportFolder').addEventListener('click', () => run('folder'));
+        $('gMicAgain').addEventListener('click', start); start();
       },
-      next: async () => true,
     },
     {
-      title: 'Your facts',
-      html: () => `<p class="lead">This is the most important step. Answers are built from what you write here. Always check names and numbers before you say them.</p>
-        <label>Paste your resume, or type a few lines about you<textarea id="gFacts" rows="8" placeholder="Where I study or work, jobs I had, things I did, and any numbers"></textarea></label>
-        <p class="muted small">You can add more later in <b>My facts</b>. It can also write a draft from your files and chats.</p>`,
-      after: () => { $('gFacts').value = window.RM.S?.factSheet || ''; },
-      next: async () => { if ($('gFacts').value.trim() !== (window.RM.S?.factSheet || '').trim()) await window.RM.save({ factSheet: $('gFacts').value.trim() }); return true; },
+      id: 'facts', clip: 'facts', skip: 'Do this later', title: 'Tell it about you',
+      html: () => `<p class="lead">Answers are built only from what you write here, so they stay true.</p>
+        <label>Paste your resume, or type a few lines<textarea id="gFacts" rows="7" placeholder="I study nursing at City College. I work weekends at a clinic. I led a food drive that fed 60 families."></textarea></label>
+        <p id="gMsgF" class="muted small" role="status"></p>`,
+      after: () => {
+        $('gFacts').value = window.RM.S?.factSheet || '';
+        const n = () => { const l = $('gFacts').value.trim().length; say('gMsgF', l >= 200 ? '✓ Good. You can add more later in My facts.' : l ? 'Good start. A few more lines make better answers.' : 'You can add more later in My facts.', l >= 200 ? 'ok-msg small' : 'muted small'); }; $('gFacts').addEventListener('input', n); n();
+      },
+      run: async () => { if ($('gFacts').value.trim() !== (window.RM.S?.factSheet || '').trim()) await window.RM.save({ factSheet: $('gFacts').value.trim() }); return true; },
     },
     {
-      title: 'Teach it your voice (later is fine)',
-      html: () => `<p class="lead">Record 3 short answers, and what Kindprep writes will sound like you.</p>
-        <p>You do this on the <b>My voice</b> page. Open it now, or do it any time from the menu on the left.</p>
-        <div class="row"><button id="gVoice" type="button" class="ghost">Open My voice now</button></div>
-        <p class="muted small">To come back here, click <b>Setup guide</b> at the bottom of the menu.</p>`,
-      after: () => $('gVoice').addEventListener('click', () => { dlg.close(); window.RM.showTab('voice'); }),
-      next: async () => true,
+      id: 'try', skip: 'Skip', title: 'Try it now, it\'s only pretend',
+      art: () => `<div class="gcall"><div class="cask">Tell me about yourself.</div><div class="gcapt" id="gCapt" role="status" aria-live="polite"></div><button type="button" id="gAsk" class="primary">Get answer</button></div>`,
+      html: () => `<p class="lead">Someone just asked you a question.</p>
+        <p class="gbig">Tap <kbd>Right Ctrl</kbd> on your keyboard, or click <b>Get answer</b>.</p>
+        <p id="gMsgT" class="muted" role="status">${hasAi() ? '' : 'You have no AI key yet, so this shows a sample answer.'}</p>`,
+      after: () => {
+        let on = false; let got = ''; const off = api.onArena((a) => {
+          if (!on || a.model !== window.RM.S.smartModel || !$('gCapt')) return;
+          if (a.text) { got += a.text; $('gCapt').textContent = got.replace(/\n+/g, ' '); }
+          if (a.error) end(false, a.error); else if (a.done) end(true);
+        });
+        const end = (ok, why = '') => { on = false; if (!$('gAsk')) return; $('gAsk').disabled = false; $('gAsk').textContent = 'Try again'; $('gNext').classList.add('ready');
+          if (ok) say('gMsgT', '✓ That is all you do in a call. Read it in your own words, and check names and numbers.', 'ok-msg'); else say('gMsgT', `${why} You can go on, and try again later.`, 'warn-msg'); };
+        const ask = async () => {
+          if (on) return; on = true; got = ''; $('gCapt').textContent = ''; $('gAsk').disabled = true; $('gAsk').textContent = 'Thinking...'; say('gMsgT', '');
+          if (!hasAi()) { $('gCapt').textContent = `Hi, I'm ${first() || 'Sam'}. I like helping people, and I learn fast. (Sample)`; end(true); return; }
+          const r = await api.arenaRun('Tell me about yourself.', [window.RM.S.smartModel]).catch(() => ({ ok: false, error: 'It did not answer.' })); if (r && r.ok === false && on) end(false, r.error || 'It did not answer.');
+        };
+        const key = (e) => { if (e.code === 'ControlRight' && !e.repeat) { e.preventDefault(); ask(); } };
+        addEventListener('keydown', key); offs.push(off, () => removeEventListener('keydown', key)); $('gAsk').addEventListener('click', ask);
+      },
     },
     {
-      title: () => (left().length ? 'Almost ready' : "You're ready"),
-      html: () => `${left().length ? `<p class="lead">Still to do. ${left().map((x) => `<b>${x}</b>`).join(', ')}. Click Back to do it now, or find it later on Home.</p>` : ''}
-        <p><b>Practice alone.</b> Open <b>Practice out loud</b>, answer a question out loud, and get one thing to fix. This is the best place to begin.</p>
-        <p><b>On a call.</b> You need another person, like a friend on Zoom.</p>
-        <ol><li>Tell everyone you use Kindprep, and check that the rules allow it.</li><li>Put on <b>headphones</b> and click <b>Start call</b>.</li>
-        <li>When they ask something, tap <b>Right Ctrl</b> or click <b>Get answer</b> on your screen. Your answer shows as captions.</li>
-        <li>Yellow wavy numbers mean "double check this".</li></ol>
-        <p class="muted small">The captions are left out when you share your screen. You can change that in Settings, Shortcuts and screen help.</p>`,
-      next: async () => { await window.RM.save({ setupDone: true }); return true; },
+      id: 'done', skip: "I'll look around myself", title: () => `${left().length ? 'Almost there' : "You're all set"}${first() ? `, ${esc(first())}` : ''}`, next: 'Show me around',
+      art: () => { const S = window.RM.S || {}; const row = (ok, t, wait) => `<li class="${ok ? 'ok' : ''}">${ok ? '✓' : wait ? '…' : '○'} ${t}</li>`; return `<ul class="gcheck">${row(hasAi(), 'An AI key')}${row(canHear(), window.RM.MODEL.busy ? 'Hearing (still downloading)' : 'Hearing', window.RM.MODEL.busy)}${row((S.factSheet || '').trim().length >= 200, 'Facts about you')}</ul>`; },
+      html: () => `<p class="lead">${left().length ? `${left().join(' and ')} can wait. Home shows you what is left.` : 'Everything you need is ready.'}</p>
+        <p>Next is a tour with 4 quick stops. It takes under a minute.</p>
+        <p class="muted small">Before a real call, tell everyone you use Kindprep and check that the rules allow it.</p>`,
+      run: async () => { await finish(); window.Tour.open(); return true; },
+      skipRun: () => finish(),
     },
   ];
-
-  function render() {
-    const s = STEPS[step];
-    body.innerHTML = `<h2>${typeof s.title === 'function' ? s.title() : s.title}</h2>${s.html()}`;
-    s.after?.();
-    body.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => api.openLink(b.dataset.go)));
-    $('gBack').hidden = !step; // no empty slot on step 1
-    // Small dots for the steps. The words stay for screen readers.
-    const last = step >= STEPS.length - 1;
-    $('gStep').innerHTML = last ? '' : `<span class="gdots" aria-hidden="true">${STEPS.map((_, i) => `<i class="${i === step ? 'on' : i < step ? 'done' : ''}"></i>`).join('')}</span><span class="sr">Step ${step + 1} of ${STEPS.length}</span>`;
-    $('gNext').textContent = step === STEPS.length - 1 ? 'Finish' : step === 0 ? "Let's start" : 'Next';
-    $('gSkip').style.display = step === 0 || step === STEPS.length - 1 ? 'none' : '';
+  // What is still missing, in plain words.
+  const left = () => [!hasAi() && 'The AI key', !canHear() && (window.RM.MODEL.busy ? 'The download' : 'Hearing'), (window.RM.S?.factSheet || '').trim().length < 200 && 'More facts about you'].filter(Boolean);
+  // Practice starts with five common questions, so the first page is never empty. They can be changed or removed.
+  const STARTERS = ['Tell me about yourself.', 'What are your strengths?', 'Tell me about a time you worked on a team.', 'Tell me about a time something went wrong. What did you do?', 'Where do you see yourself in five years?'];
+  async function starters() {
+    try {
+      const st = await api.iv.general(); if (!st || st.interviews.some((x) => x.questions.length)) return;
+      const g = st.interviews.find((x) => x.general); if (!g) return;
+      await api.iv.addQuestions(g.id, STARTERS.join('\n')); await api.iv.setActive(g.id); await window.IV?.reload(g.id);
+    } catch { /* Practice still offers to get questions */ }
   }
-  async function go(delta, runNext) {
-    if (runNext) {
-      $('gNext').disabled = true; let ok = true;
-      try { ok = (await STEPS[step].next()) !== false; } finally { $('gNext').disabled = false; }
-      if (!ok) return; // e.g. a pasted key that could not be saved: the reason shows on this step
-    }
-    step += delta;
-    if (step >= STEPS.length) { dlg.close(); window.RM.refreshHome(); return; }
-    render();
+  async function finish() { dlg.close(); await starters(); await window.RM.save({ setupDone: true, guideStep: '' }); window.RM.refreshHome(); }
+
+  const leave = () => { offs.splice(0).forEach((f) => f()); clearTimeout(onPaste.t); };
+  function render() {
+    leave(); const s = STEPS[step]; const last = step === STEPS.length - 1;
+    body.innerHTML = `<div class="gart">${s.clip ? `<div data-clip="${s.clip}"></div>` : s.art()}</div><div class="gmain"><h2 id="gTitle" tabindex="-1">${typeof s.title === 'function' ? s.title() : s.title}</h2>${s.html()}</div>`;
+    window.Clips.mount(body); s.after?.(); body.scrollTop = 0;
+    body.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => api.openLink(b.dataset.go)));
+    $('gBack').hidden = !step;
+    $('gStep').innerHTML = `<span class="gdots" aria-hidden="true">${STEPS.map((_, i) => `<i class="${i === step ? 'on' : i < step ? 'done' : ''}"></i>`).join('')}</span><span class="sr">Step ${step + 1} of ${STEPS.length}</span>${step === STEPS.length - 2 || step === STEPS.length - 3 ? ' Almost done' : ''}`;
+    $('gNext').textContent = s.next || 'Next'; $('gNext').classList.remove('ready');
+    $('gSkip').textContent = s.skip || ''; $('gSkip').style.display = s.skip ? '' : 'none';
+    if (!last && window.RM.S && !window.RM.S.setupDone && window.RM.S.guideStep !== s.id) window.RM.save({ guideStep: s.id }); // come back to this step next time
+    // Ready to type, or a screen reader reads the new title.
+    (s.id === 'you' && !$('gName').value ? $('gName') : s.id === 'hello' || last ? $('gNext') : $('gTitle')).focus();
+  }
+  async function go(delta, runStep) {
+    if (busy) return; const s = STEPS[step];
+    if (runStep) {
+      lock(true); let ok = true;
+      try { ok = (await s.run?.()) !== false; } finally { lock(false); }
+      if (!ok) return; // for example a pasted key that didn't work: the reason shows on this step
+    } else if (delta > 0 && s.skipRun) { await s.skipRun(); return; }
+    if (step + delta >= STEPS.length) return;
+    step += delta; render();
   }
   $('gNext').addEventListener('click', () => go(1, true));
   $('gSkip').addEventListener('click', () => go(1, false));
+  body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); go(1, true); } });
   // The X: close the guide. It won't open by itself again; reopen it any time from "Setup guide" in the sidebar.
   $('gClose').addEventListener('click', () => { try { localStorage.setItem('rmGuideClosed', '1'); } catch { /* ignore */ } dlg.close(); });
   $('gBack').addEventListener('click', () => { if (step > 0) go(-1, false); });
   // Closing with Esc counts as "later": it opens again next time until finished.
-  dlg.addEventListener('close', () => window.RM.refreshHome());
+  dlg.addEventListener('close', () => { leave(); window.RM.refreshHome(); });
 
-  window.Guide = { refresh() { if (dlg.open && step === STEPS.length - 1) render(); }, open(at = 0) { step = at; render(); if (!dlg.open) dlg.showModal(); $('gNext').focus(); } }; // focus the next step, not the ×
+  // Opens where they stopped last time. After setup is done, it starts at the beginning.
+  window.Guide = { refresh() { if (dlg.open && step === STEPS.length - 1) render(); else if (dlg.open) modelLine(); },
+    open(at) { step = Number.isInteger(at) ? at : Math.max(0, STEPS.findIndex((x) => x.id === window.RM.S?.guideStep)); if (!dlg.open) dlg.showModal(); render(); } };
 
   // The privacy notice comes first, once. Esc can't skip it: closing the window is the way to say no.
   const NOTICE = '2026-12';
@@ -197,7 +265,7 @@
     if (!s.privacySeen) await privacy();
     if (s.setupDone) return;
     try { if (localStorage.getItem('rmGuideClosed') === '1') return; } catch { /* ignore */ }
-    window.Guide.open(0);
+    window.Guide.open();
   };
   autoOpen();
 })();

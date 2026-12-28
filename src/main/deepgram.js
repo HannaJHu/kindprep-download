@@ -39,6 +39,7 @@ class SilenceGate {
   }
 }
 
+const PING_MS = Number(process.env.KP_PING_MS) || 5000;
 class DeepgramStream {
   constructor({ apiKey, speaker, onSegment, onStatus, keyterms = [], skipSilence = true, url = process.env.DEEPGRAM_URL || 'wss://api.deepgram.com/v1/listen' }) {
     Object.assign(this, { apiKey, speaker, onSegment, onStatus, url });
@@ -56,7 +57,7 @@ class DeepgramStream {
   }
 
   open() {
-    const ws = new WebSocket(`${this.url}?${this.query()}`, { headers: { Authorization: `Token ${this.apiKey}` } });
+    const ws = new WebSocket(`${this.url}?${this.query()}`, { headers: { Authorization: `Token ${this.apiKey}` }, handshakeTimeout: 10000 });
     this.ws = ws;
     // Deepgram turned the connection down before it opened. The status code says why.
     ws.on('unexpected-response', (_req, res) => {
@@ -80,6 +81,9 @@ class DeepgramStream {
       this.onStatus?.(this.speaker, 'connected');
       for (const b of this.queue.splice(0)) ws.send(b);
       this.keepAlive = setInterval(() => this.safeSend(JSON.stringify({ type: 'KeepAlive' })), 8000);
+      // After sleep or a Wi-Fi change the line can be dead without saying so. No reply to a ping in 5 seconds: connect again.
+      let alive = true; ws.on('pong', () => { alive = true; });
+      clearInterval(this.pinger); this.pinger = setInterval(() => { if (!alive) { ws.terminate(); return; } alive = false; try { ws.ping(); } catch { /* closing */ } }, PING_MS);
     });
     ws.on('message', (raw) => this.handle(raw));
     ws.on('error', (e) => {
@@ -91,11 +95,11 @@ class DeepgramStream {
       this.onStatus?.(this.speaker, net ? 'error: Can\'t reach Deepgram. Check your internet. Trying again...' : `error: ${e.message}`);
     });
     ws.on('close', (code) => {
-      clearInterval(this.keepAlive);
+      clearInterval(this.keepAlive); clearInterval(this.pinger);
       if (this.closed || this.fatal || this.skipReconnect || ws !== this.ws) return;
-      if (++this.retries > 6) { this.fatal = true; this.onStatus?.(this.speaker, 'error: lost the connection to Deepgram. Check your internet, then start the call again.'); return; }
+      this.retries++; // it keeps trying until the call ends, however long the internet is gone
       this.onStatus?.(this.speaker, `reconnecting (${code})`);
-      setTimeout(() => { if (!this.closed) this.open(); }, Math.min(8000, 1000 * this.retries));
+      setTimeout(() => { if (!this.closed) this.open(); }, Math.min(5000, 1000 * this.retries));
     });
   }
 
@@ -118,9 +122,12 @@ class DeepgramStream {
     for (const chunk of this.gate ? this.gate.push(pcm) : [pcm]) {
       this.seconds += chunk.length / 32000; // only audio actually sent is paid for
       if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(chunk);
-      else if (this.queue.length < 300) this.queue.push(chunk); // up to 30 s while connecting
+      else { this.queue.push(chunk); if (this.queue.length > 300) this.queue.shift(); } // the newest 30 s while connecting
     }
   }
+
+  // The laptop just woke up, or the network changed: start a new line now.
+  refresh() { if (!this.closed && !this.fatal) { this.retries = 0; try { this.ws?.terminate(); } catch { /* gone */ } } }
 
   // Ends the stream politely: tells Deepgram to finish, then closes.
   finish(ws) {
@@ -129,7 +136,7 @@ class DeepgramStream {
   }
 
   close() {
-    this.closed = true; clearInterval(this.keepAlive);
+    this.closed = true; clearInterval(this.keepAlive); clearInterval(this.pinger);
     // Still connecting: don't cut it off mid-handshake (that caused the "closed before the
     // connection was established" message). It closes itself as soon as it opens.
     if (this.ws?.readyState === WebSocket.OPEN) this.finish(this.ws);

@@ -255,10 +255,10 @@ numbers, and why it matters. If THEM's question is unclear or off-script, answer
 
 // Streams from any AI (Claude, ChatGPT, Gemini, Groq) with the same prompt. Adds the cost to the running total.
 // Opus 5.5 always thinks a little first, so it gets more room.
-async function streamAny({ keys, settings, model, maxTokens, notes, transcript, task, onText, signal, onCost, said = '', followUp = null, openers = [], ask = null, used = '' }) {
+async function streamAny({ timeoutMs, keys, settings, model, maxTokens, notes, transcript, task, onText, signal, onCost, said = '', followUp = null, openers = [], ask = null, used = '' }) {
   const room = /opus/.test(model) ? maxTokens + 1200 : maxTokens;
   const r = await providers.stream({
-    model, keys, geminiKind: settings.geminiKind, maxTokens: room, onText, signal,
+    model, keys, geminiKind: settings.geminiKind, maxTokens: room, onText, signal, timeoutMs,
     system: systemBlocks(settings)[0].text, user: userTurn(notes, transcript, task, said, followUp, openers, ask, used)[0].content,
   });
   usage.usd += r.usd || 0; usage.calls++;
@@ -269,11 +269,11 @@ async function streamAny({ keys, settings, model, maxTokens, notes, transcript, 
 // Starts the headline and the script together. Each streams into its own callback.
 // keys: { claude, openai, gemini, groq }
 // expand: the Expand button. One fuller answer that picks up from what ME has said so far.
-function answer({ keys, settings, transcript, notes = [], onHead, onBody, signal, said = '', used = '', expand = false, task = '', followUp = null, openers = [], question = '' }) {
+function answer({ timeoutMs, keys, settings, transcript, notes = [], onHead, onBody, signal, said = '', used = '', expand = false, task = '', followUp = null, openers = [], question = '' }) {
   // 1.0.10: their whole question goes in, plus the length they asked for and whether it is a calculation (asks.js).
   const length = question && !task ? asks.lengthAsk(question) : null;
   const calc = question && !task && !followUp && asks.isCalc(question);
-  const o = { keys, settings, notes, transcript, signal, said, used, followUp, openers, ask: question ? { question, length } : null };
+  const o = { timeoutMs, keys, settings, notes, transcript, signal, said, used, followUp, openers, ask: question ? { question, length } : null };
   if (length) return { head: Promise.resolve(''), body: streamAny({ ...o, model: settings.smartModel, maxTokens: 120 + length.sentences * 60, task: SHORT_TASK(length.sentences), onText: onBody }) };
   if (calc) return { head: Promise.resolve(''), body: streamAny({ ...o, model: settings.smartModel, maxTokens: 400, task: CALC_TASK, onText: onBody }) };
   // A special ask (key points, shorter): one stream with that task.
@@ -368,8 +368,8 @@ const FULL_TASK = `Write ME's answer in two parts.
 Line 1: the HEADLINE, at most 12 words, the direct answer or key fact.
 Then a blank line, then 2 to 4 spoken sentences (about 40 to 80 words) with the how, the why and a concrete detail.
 All in ME's voice. No labels, no quotes, no markdown.`;
-function answerWith({ keys, settings, model, transcript, notes = [], onText, signal, onCost, said = '', used = '', followUp = null, openers = [], task = '' }) {
-  return streamAny({ keys, settings, model, maxTokens: task === EXPAND_TASK ? 900 : 450, notes, transcript, task: task || FULL_TASK, onText, signal, onCost, said, used, followUp, openers });
+function answerWith({ timeoutMs, keys, settings, model, transcript, notes = [], onText, signal, onCost, said = '', used = '', followUp = null, openers = [], task = '' }) {
+  return streamAny({ timeoutMs, keys, settings, model, maxTokens: task === EXPAND_TASK ? 900 : 450, notes, transcript, task: task || FULL_TASK, onText, signal, onCost, said, used, followUp, openers });
 }
 
 // ---------- number guard ----------
@@ -487,7 +487,8 @@ async function isQuestionLLM({ apiKey, settings, text: said }) {
     prompt: `Speaker said: "${said}"`,
     schema: { type: 'object', properties: { question: { type: 'boolean' } }, required: ['question'], additionalProperties: false },
   });
-  return Boolean(r?.question);
+  if (!r) throw new Error('no clear reply'); // the caller answers then
+  return Boolean(r.question);
 }
 
 const COACH_SCHEMA = {

@@ -132,10 +132,15 @@ function getHost() {
     else if (m.type === 'status') { s.ready = s.ready || !/^error/.test(m.status); if (/^error/.test(m.status) && !s.ready) s.fallback(m.status); else s.onStatus?.(s.speaker, m.status); }
   });
   host.on('exit', () => {
-    host = null;
-    for (const s of live.values()) if (!s.closed && !s.inProcess) { if (s.ready) s.onStatus?.(s.speaker, 'error: The free speech engine stopped. End the call and start again.'); else s.fallback('the helper closed'); }
-    live.clear();
+    host = null; const open = [...live.values()].filter((s) => !s.closed && !s.inProcess); live.clear();
+    for (const s of open) {
+      if (!s.ready) { s.fallback('the helper closed'); continue; }
+      if (++s.restarts > 5) { s.fallback('the helper keeps closing'); continue; }
+      s.onStatus?.(s.speaker, 'reconnecting'); live.set(s.id, s); // it stopped after working: start it again
+      try { getHost().postMessage({ type: 'open', id: s.id, root: s.root, speaker: s.speaker }); } catch (e) { s.fallback(e.message); }
+    }
   });
+  host.on('error', () => {}); // 'exit' follows and starts it again
   return host;
 }
 
@@ -143,7 +148,7 @@ function getHost() {
 class LocalStream {
   constructor({ root, speaker, onSegment, onStatus }) {
     Object.assign(this, { root, speaker, onSegment, onStatus });
-    this.id = nextId++; this.seconds = 0; this.closed = false; this.ready = false; this.inProcess = null;
+    this.id = nextId++; this.seconds = 0; this.closed = false; this.ready = false; this.inProcess = null; this.restarts = 0;
     if (hostBroken) { this.startInProcess(); return; }
     live.set(this.id, this);
     try { getHost().postMessage({ type: 'open', id: this.id, root, speaker }); } catch (e) { this.fallback(e.message); }

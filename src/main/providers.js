@@ -148,6 +148,7 @@ async function streamClaude({ key, model, system, user, maxTokens, onText, signa
   for await (const ev of stream) if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') onText(ev.delta.text);
   const m = await stream.finalMessage();
   if (m.stop_reason === 'refusal') throw new Error('Claude declined this one.');
+  if (!m.content.some((b) => b.type === 'text' && b.text.trim())) throw new Error('Claude error 503: returned an empty answer (busy)');
   const u = m.usage || {};
   const inTok = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
   return { text: m.content.filter((b) => b.type === 'text').map((b) => b.text).join(''), usd: cost(model, inTok, u.output_tokens, u.cache_read_input_tokens) };
@@ -167,6 +168,7 @@ async function streamOpenAI({ key, model, system, user, maxTokens, onText, signa
     if (d.type === 'response.completed') usage = d.response?.usage || {};
     if (d.type === 'error' || d.type === 'response.failed') throw new Error(`OpenAI: ${d.error?.message || d.response?.error?.message || 'failed'}`);
   });
+  if (!text.trim()) throw new Error('OpenAI error 503: returned an empty answer (busy)');
   return { text, usd: cost(model, usage.input_tokens, usage.output_tokens, usage.input_tokens_details?.cached_tokens) };
 }
 
@@ -238,6 +240,7 @@ async function streamGroq({ key, model, system, user, maxTokens, onText, signal,
 }
 
 // Streams from whichever provider owns the model. keys: { claude, openai, gemini, groq }, geminiKind: 'vertex' | 'studio'.
+const STALL_MS = Number(process.env.KP_STALL_MS) || 12000;
 async function stream({ model, keys, geminiKind, system, user, maxTokens = 400, onText = () => {}, signal, timeoutMs = 25000 }) {
   const p = providerOf(model);
   const key = keys[p];
@@ -252,9 +255,9 @@ async function stream({ model, keys, geminiKind, system, user, maxTokens = 400, 
   const ctrl = new AbortController();
   const stopAll = () => ctrl.abort();
   if (signal) { if (signal.aborted) stopAll(); else signal.addEventListener('abort', stopAll, { once: true }); }
-  let timedOut = false; let gotText = false;
+  let timedOut = false; let gotText = false; let stall = null; let stalled = false; // stalled: it began, then went quiet
   const timer = setTimeout(() => { if (!gotText) { timedOut = true; ctrl.abort(); } }, timeoutMs);
-  const args = { key, model, system, user, maxTokens, signal: ctrl.signal, onText: (t) => { gotText = true; onText(t); } };
+  const args = { key, model, system, user, maxTokens, signal: ctrl.signal, onText: (t) => { gotText = true; clearTimeout(stall); stall = setTimeout(() => { stalled = true; ctrl.abort(); }, STALL_MS); onText(t); } };
   const name = { claude: 'Claude', openai: 'OpenAI', gemini: 'Gemini', groq: 'Groq' }[p];
   try {
     const r = p === 'claude' ? await streamClaude(args) : p === 'openai' ? await streamOpenAI(args)
@@ -263,8 +266,9 @@ async function stream({ model, keys, geminiKind, system, user, maxTokens = 400, 
     return r;
   } catch (e) {
     if (timedOut) throw new Error(`${name} error 503: no answer after ${Math.round(timeoutMs / 1000)} seconds (busy)`);
+    if (stalled) throw new Error(`${name} error 503: it stopped in the middle (busy)`);
     throw e;
-  } finally { clearTimeout(timer); if (signal) signal.removeEventListener('abort', stopAll); }
+  } finally { clearTimeout(timer); clearTimeout(stall); if (signal) signal.removeEventListener('abort', stopAll); }
 }
 
 // Plain names for the screen, with free or paid, so nobody has to read model codes.

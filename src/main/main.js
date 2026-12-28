@@ -1,7 +1,7 @@
 // Kindprep main process: windows, call flow, speech-to-text, Claude, coach.
 const path = require('path');
 const fs = require('fs');
-const { app, BrowserWindow, ipcMain, screen, session, desktopCapturer, dialog, shell, clipboard, nativeImage, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, session, desktopCapturer, dialog, shell, clipboard, nativeImage, globalShortcut, powerMonitor } = require('electron');
 const os = require('os');
 const { userDataDir } = require('./migrate-user-data');
 const wipe = require('./wipe');
@@ -9,6 +9,7 @@ const wipe = require('./wipe');
 // keys and words to a different server.
 if (app.isPackaged) for (const k of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_BASE_URL', 'GEMINI_BASE_URL', 'GROQ_BASE_URL', 'DEEPGRAM_URL']) delete process.env[k];
 const store = require('./store');
+const { flushSaved } = require('./safefile');
 const claude = require('./claude');
 const triggers = require('./triggers');
 const { DeepgramStream, costPerMinute, probe: probeDeepgram } = require('./deepgram');
@@ -92,8 +93,28 @@ function createWindows() {
   // A monitor plugged in or out, or a new scaling setting: keep the captions on a screen you can see.
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, () => { ov.place(); cacheScreens(); });
 
+  // The window is closed by accident during a call: ask first.
+  let sure = false; let asking = false;
+  panel.on('close', (e) => {
+    if (!call || sure) return; e.preventDefault(); if (asking) return; asking = true;
+    dialog.showMessageBox(panel, { type: 'question', message: 'You are in a call. End it and close Kindprep?', buttons: ['Keep the call on', 'End and close'], defaultId: 0, cancelId: 0, noLink: true })
+      .then((x) => { asking = false; if (x.response === 1) { sure = true; panel?.close(); } });
+  });
+  // A window that crashed loads again by itself. In a call, it picks the sound back up.
+  const heal = (w, after) => { let n = 0; w?.webContents.on('render-process-gone', (_e, d) => { perf.log('window.gone', { reason: d?.reason }); if (d?.reason === 'clean-exit' || w.isDestroyed() || ++n > 5) return;
+    w.webContents.once('did-finish-load', () => setTimeout(after, 500)); setTimeout(() => { if (!w.isDestroyed()) w.webContents.reload(); }, 200); }); };
+  heal(panel, () => { both('settings', settings); if (call) send(panel, 'capture', { resume: true }); });
+  for (const w of ov.windows()) heal(w, () => { ov.send('settings', settings); if (call) ov.showCaptions(); });
+  // The laptop woke up during a call: connect the speech service and the sound again.
+  powerMonitor.on('resume', () => { if (!call) return; perf.log('call.wake'); for (const x of Object.values(call.streams)) x.refresh?.(); send(panel, 'capture', { restart: 'me' }); send(panel, 'capture', { restart: 'them' }); });
+  // The mic normally sends sound all the time, even silence. None for 6 seconds: open it again and say so.
+  setInterval(() => { if (!call || !call.micAt || Date.now() - call.micAt < 6000) return; call.micAt = Date.now(); perf.log('audio.lost'); callNote("Can't hear your mic. Trying again..."); send(panel, 'capture', { restart: 'me' }); }, 3000);
   panel.on('closed', () => { stopCall(); app.quit(); });
 }
+
+// A short note under the captions, for trouble during a call (at most one every 8 seconds).
+let noteAt = 0;
+function callNote(text, now = false) { if (!call || (!now && Date.now() - noteAt < 8000)) return; noteAt = Date.now(); ov?.sendCaptions('nudge', { nudge: text }); }
 
 // Only the captions over the call are hidden from screen share (and from screenshots).
 // The main window stays visible, so you can take screenshots of it.
@@ -138,7 +159,7 @@ let screenTap = () => false;
 let screenBusy = () => false; // a screen answer is on its way (hands-free answers wait, so two never mix) // a tapped question that points at the screen ("What is this part?"): answered from a screenshot
 function setupTriggers() {
   triggers.setup(settings, {
-    onTrigger: () => { send(panel, 'status', { keyHeard: Date.now() }); askAnswer('manual'); },
+    onTrigger: () => { send(panel, 'status', { keyHeard: Date.now() }); if (!call && settings.guideStep === 'try' && !settings.setupDone) return; askAnswer('manual'); },
     onExpand: () => askAnswer('expand'),
     onNextMatch: () => nextMatch(),
     onRegen: () => regenAnswer(),
@@ -201,6 +222,9 @@ function startCall() {
     if (opened[speaker] && /^connected/.test(status)) { perf.log('stt.ready', { speaker, engine, ms: Date.now() - opened[speaker] }); opened[speaker] = 0; }
     else if (/^error/.test(status)) perf.log('stt.error', { speaker, engine });
     send(panel, 'status', { stt: { speaker, status } });
+    // Trouble hearing shows on the captions too, not only in the main window.
+    if (/^(error|reconnecting \()/.test(status) || status === 'reconnecting') { if (call) call.sttDown = true; callNote(/key|credit/.test(status) ? status.replace(/^error: /, '') : 'Lost the sound for a moment. Connecting again...'); }
+    else if (/^connected/.test(status) && call?.sttDown) { call.sttDown = false; callNote('Hearing the call again.', true); }
   };
   try {
     for (const speaker of ['me', 'them']) {
@@ -436,7 +460,8 @@ async function onTurn(turn) {
     if (!settings.alwaysAnswer || aiDone() || call.flushing) return;
     let q = isQuestion(turn.text);
     if (q === 'maybe' && store.hasKey('anthropic')) {
-      try { q = (await claude.isQuestionLLM({ apiKey: store.getKey('anthropic'), settings, text: turn.text })) ? 'yes' : 'no'; } catch { q = 'no'; }
+      // No reply in 2 seconds, or Claude has a problem: answer. Answering by mistake beats staying quiet.
+      let t; try { q = (await Promise.race([claude.isQuestionLLM({ apiKey: store.getKey('anthropic'), settings, text: turn.text }), new Promise((_r, no) => { t = setTimeout(() => no(new Error('slow')), 2000); })])) ? 'yes' : 'no'; } catch { q = 'yes'; } finally { clearTimeout(t); }
     } else if (q === 'maybe') q = 'yes'; // no Claude key to decide: answering by mistake beats staying quiet
     if (q === 'yes' && call) askAnswer('auto'); // the call may have ended while Claude was deciding
   }
@@ -892,8 +917,14 @@ async function askAnswer(source, line = '') {
   const said = settings.avoidRepeats === false ? '' : alreadySaid(call);
   const openers = call.openers || [];
   const task = shorter ? claude.shorterTask(call.lastAnswer) : regen ? claude.regenTask(call.shown || []) : points && !expand ? claude.POINTS_TASK : '';
+  const cat = liveCatalog();
+  // Backup AI set to None: nothing else sees the question.
+  const backups = !settings.backupModel ? [] : [...new Set([settings.backupModel, ...Object.keys(cat).filter((p) => p !== 'codex').map((p) => cat[p].models[0])])]
+      .filter((m) => m && keys[providers.providerOf(m)] && ![settings.fastModel, settings.smartModel].includes(m));
+  // An AI that gives no first word soon is treated as busy, so a backup answers instead. With no backup there is more time.
+  const wait = !backups.length ? 25000 : /opus/.test(settings.smartModel) ? 14000 : 8000;
   const { head, body } = claude.answer({
-    keys, settings: liveSettings(), transcript, notes, signal: ctrl.signal, said, used: used ? used.text : '', expand, followUp: fu, openers, question: heard,
+    timeoutMs: wait, keys, settings: liveSettings(), transcript, notes, signal: ctrl.signal, said, used: used ? used.text : '', expand, followUp: fu, openers, question: heard,
     task,
     onHead: (t) => { mark(); headText += t; both('answer', { state: 'head', text: t }); },
     onBody: (t) => { mark(); bodyText += t; both('answer', { state: 'body', text: t }); },
@@ -901,23 +932,23 @@ async function askAnswer(source, line = '') {
   const [h, b] = await Promise.allSettled([head, body]);
   // Stopped. If the call ended (not a newer answer), clear the "thinking..." state on screen.
   if (ctrl.signal.aborted) { if (!call) both('answer', { state: 'clear' }); return; }
-  if (call && call.answering === ctrl) call.answering = null;
+  const over = () => { if (call && call.answering === ctrl) call.answering = null; }; // until then, a new tap stops this one, backups too
 
+  // It stopped after only a few words: start clean with a backup instead of leaving half a sentence.
+  if (b.status === 'rejected' && backups.length && (headText + bodyText).trim() && (headText + bodyText).trim().split(/\s+/).length < 15) {
+    headText = ''; bodyText = ''; both('answer', { state: 'start', source, heard, heardFrom, match: matchInfo, qtype });
+  }
   // Failed with nothing on screen: the backups get a turn. With no headline (the usual setting), only the body can fail.
   if (b.status === 'rejected' && (h.status === 'rejected' || !(headText + bodyText).trim())) {
     const reason = claude.friendlyError(h.reason || b.reason);
     // 1. Try backups for the whole answer: your backup AI first, then any other AI you have a key for.
     //    If one is busy or out of credit, the next one gets a turn.
-    const cat = liveCatalog();
-    // Backup AI set to None: nothing else sees the question.
-    const backups = !settings.backupModel ? [] : [...new Set([settings.backupModel, ...Object.keys(cat).filter((p) => p !== 'codex').map((p) => cat[p].models[0])])]
-      .filter((m) => m && keys[providers.providerOf(m)] && ![settings.fastModel, settings.smartModel].includes(m));
     for (const bm of backups) {
       both('answer', { state: 'backup', model: bm, reason });
       let all = '';
       try {
-        await claude.answerWith({ keys, settings: liveSettings(), model: bm, task: expand ? claude.EXPAND_TASK : task, transcript, notes, signal: ctrl.signal, said, used: used ? used.text : '', followUp: fu, openers, onText: (t) => {
-          mark(); const before = all; all += t;
+        await claude.answerWith({ timeoutMs: 10000, keys, settings: liveSettings(), model: bm, task: expand ? claude.EXPAND_TASK : task, transcript, notes, signal: ctrl.signal, said, used: used ? used.text : '', followUp: fu, openers, onText: (t) => {
+          if (ctrl.signal.aborted) return; mark(); const before = all; all += t;
           if (settings.hideHeadline) { const b = t.replace(/\n+/g, ' '); bodyText += b; both('answer', { state: 'body', text: b }); return; } // no headline: all one answer
           // Line 1 is the headline, the rest is the script.
           const cut = all.indexOf('\n'); const was = before.indexOf('\n');
@@ -927,23 +958,26 @@ async function askAnswer(source, line = '') {
             if (h1) { headText += h1; both('answer', { state: 'head', text: h1 }); }
             if (b1) { bodyText += b1; both('answer', { state: 'body', text: b1 }); } }
         } });
+        if (ctrl.signal.aborted) return;
         const unchecked = claude.uncheckedNumbers(all, sourcesFor(notes, transcript));
         if (call && all.trim()) { // so Shorter works on a backup AI's answer too
           call.lastAnswer = all.trim(); remember(call, all.trim(), heard);
           if (!shorter && !points) prepFollowUps(call, { question: heard, answerText: call.lastAnswer, keepOld: Boolean(fu) });
         }
         both('answer', { state: 'done', firstMs: first, totalMs: Date.now() - t0, unchecked, partial: `backup: ${providers.CATALOG[providers.providerOf(bm)].name}` });
-        pushStats(); return;
+        over(); pushStats(); return;
       } catch (e) {
         if (ctrl.signal.aborted) return;
         if (all) break; // it already showed part of an answer; don't mix two answers on screen
       }
     }
+    over();
     // 2. No AI can be reached. Show the closest line from your own notes instead.
     const line = claude.fallbackLine(heard, settings.factSheet, notes);
     both('answer', { state: 'fallback', text: line, reason, clearMatch: nextAi }); // Fresh AI answer failed: no old match line
     pushStats(); return;
   }
+  over();
   // Flag numbers that are not in your fact sheet, notes, samples or the call itself.
   const unchecked = claude.uncheckedNumbers(`${headText} ${bodyText}`, sourcesFor(notes, transcript));
   if (call && (headText || bodyText)) {
@@ -2207,7 +2241,7 @@ If the snippets don't answer the question, say so plainly and say what they do m
   ipcMain.on('audio', (_e, speaker, buf) => {
     const pcm = Buffer.from(buf);
     if (voice && speaker === 'me') voice.stream.write(pcm);
-    else if (call?.streams[speaker]) call.streams[speaker].write(pcm);
+    else if (call?.streams[speaker]) { if (speaker === 'me') call.micAt = Date.now(); call.streams[speaker].write(pcm); }
   });
 
   // ---------- My voice: record a sample answer out loud ----------
@@ -2269,7 +2303,7 @@ If the snippets don't answer the question, say so plainly and say what they do m
   ipcMain.on('regen', () => regenAnswer());
   ipcMain.on('shorter', () => askAnswer('shorter'));
   // A link you clicked in a text box opens in your browser (web links only).
-  ipcMain.on('link:open', (_e, url) => { try { const u = new URL(String(url)); if (u.protocol === 'https:' || u.protocol === 'http:') shell.openExternal(u.href); } catch { /* not a link */ } });
+  ipcMain.on('link:open', (_e, url) => { try { if (['ms-settings:privacy-microphone', 'ms-settings:sound'].includes(url)) { shell.openExternal(url); return; } const u = new URL(String(url)); if (u.protocol === 'https:' || u.protocol === 'http:') shell.openExternal(u.href); } catch { /* not a link */ } });
   // Recap: show what they just asked, from the transcript (no AI, instant).
   ipcMain.on('recap', () => {
     if (!call) { both('answer', { state: 'error', text: 'Start a call first.' }); return; }
@@ -2314,6 +2348,10 @@ app.on('web-contents-created', (_e, wc) => {
   wc.on('will-navigate', (e) => e.preventDefault());
 });
 
+process.on('uncaughtException', (e) => {
+  try { perf.log('app.error', { at: String(e?.stack || e).split('\n').slice(0, 2).join(' ').replace(/[^\w .:()/-]/g, '').slice(0, 160) }); } catch { /* the log is not ready */ }
+  if (!call) dialog.showErrorBox('Kindprep had a problem', `${e?.message || e}\n\nYour work is saved. If something looks wrong, close Kindprep and open it again.`);
+});
 app.whenReady().then(() => {
   if (!firstCopy) return;
   session.defaultSession.setSpellCheckerLanguages([]); session.defaultSession.setSpellCheckerEnabled(false); // no spelling list is fetched from Google
@@ -2336,7 +2374,7 @@ app.whenReady().then(() => {
   interviews.setFacts(settings.factSheet); // her project words fix misheard words in questions
   interviews.setWords(settings.myWords); // and so do My words
   readMyFiles().catch(() => {});
-  app.on('before-quit', () => spending.flush());
+  app.on('before-quit', () => { spending.flush(); flushSaved(); });
   setupLoopback();
   perf.init(app.getPath('userData'));
   perf.log('app.start', { version: require('../../package.json').version, displays: screen.getAllDisplays().length });

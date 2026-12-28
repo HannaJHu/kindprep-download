@@ -792,16 +792,24 @@ function setLive(on) {
 }
 
 // The call ended from the app side (for example the window closed): turn the mic off.
-api.onCapture((c) => { if (c.stop) { Capture.stop(); setLive(false); } });
+api.onCapture((c) => { if (c.stop) { Capture.stop(); setLive(false); }  if (c.restart) Capture.reopen(c.restart); if (c.resume) resumeCall(); });
+// This window had to load again during a call: pick the sound up where it was.
+async function resumeCall() {
+  if (inCall) return;
+  const c = await Capture.start(callMeter, { onWarn: (t) => warn(t) }).then((ok) => ({ ok }), (e) => ({ ok: false, error: e }));
+  setLive(true); if (!c.ok) warn(`Kindprep can't use your mic (${c.error?.message || 'no sound'}). Check it, then end and start the call.`);
+}
 
 // ---------- live data ----------
 const interim = { me: null, them: null };
-// A forgotten call: nobody has said a word for 20 minutes, so it ends by itself and stops costing money.
-const QUIET_END_MS = 20 * 60e3; let lastWords = 0;
+// A quiet call: after 20 minutes without a word it only says so. A coding task can be that quiet, so the call goes on.
+// After 90 minutes it is a forgotten call: it ends by itself and stops costing money.
+const QUIET_SAY_MS = 20 * 60e3; const QUIET_END_MS = 90 * 60e3; let lastWords = 0; const QUIET_SAID = 'Nobody has spoken for 20 minutes. The call is still on. Click End call if you are done.';
 function endIfQuiet(now = Date.now()) {
   if (!inCall) { lastWords = 0; return; }
   if (!lastWords) lastWords = now;
-  if (now - lastWords > QUIET_END_MS) { lastWords = 0; stopCall().then(() => warn('Nobody spoke for 20 minutes, so Kindprep ended the call.')); }
+  if (now - lastWords > QUIET_SAY_MS && now - lastWords < QUIET_SAY_MS + 60000 && warnMsg !== QUIET_SAID) warn(QUIET_SAID);
+  if (now - lastWords > QUIET_END_MS) { lastWords = 0; stopCall().then(() => warn('Nobody spoke for 90 minutes, so Kindprep ended the call.')); }
 }
 setInterval(endIfQuiet, 30000);
 api.onTranscript((t) => {
@@ -1577,7 +1585,7 @@ function refreshHome() {
   { const n = (S.voiceSamples || []).length; $('voiceTodoText').textContent = `To do. Record and save ${3 - Math.min(n, 3)} more ${3 - n === 1 ? 'answer' : 'answers'} below (${n} of 3 saved). The amber dot next to My voice goes away when that's done.`; }
 }
 $('homeStart').addEventListener('click', () => $('callBtn').click());
-$('openGuide').addEventListener('click', () => { if (S && S.setupHidden) save({ setupHidden: false }); if (window.Guide) window.Guide.open(0); });
+$('openGuide').addEventListener('click', () => { if (S && S.setupHidden) save({ setupHidden: false }); if (window.Guide) window.Guide.open(); });
 $('setupHide').addEventListener('click', () => save({ setupHidden: true }).then(refreshHome));
 // The Setup guide button sits in the sidebar until you are set up, then moves to Settings.
 function placeGuideButton(done) {

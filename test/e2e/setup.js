@@ -1,0 +1,31 @@
+// A brand-new person: privacy notice, every setup step, the pretend call, the tour.
+const Q = require('./lib'); const { check: c, wait } = Q; const store = Q.req('store.js');
+Q.req('localstt.js'); // the free speech download is not run here
+Q.start(async ({ js, until, shot, win, sent }) => {
+  if (process.env.SIZE) { const [w, h] = process.env.SIZE.split('x').map(Number); win.setSize(w, h); }
+  if (process.env.DARK) await js("save({theme:'dark'});true");
+  const title = () => js("$('gTitle')?.textContent"); const next = async (re, ms = 6000) => { await js("$('gNext').click();true"); return c(await until(async () => re.test(await title() || ''), ms), `next screen: ${re}`); };
+  c(await until(() => js("$('privacyDlg').open")), 'privacy notice first'); await js("$('privacyOk').click();$('privacyGo').click();true");
+  c(await until(() => js("$('guide').open")), 'setup opens'); await wait(5200); await shot('s0'); c(await js("document.querySelector('.cplay').textContent==='Pause'"), 'the moving picture can be paused');
+  await next(/who are you/); c(await js("document.activeElement.id==='gName'"), 'ready to type the name');
+  await js("$('gName').value='Sam Lee';$('gField').value='nursing student';$('gField').dispatchEvent(new Event('input'));true"); await shot('s1');
+  await next(/Sam, let's get your free AI key/); await wait(7500); await shot('s2');
+  await js("$('gNext').click();true"); c(await until(async () => /Paste a key first/.test(await js("$('gMsgA').textContent"))), 'no key: says what to do');
+  Q.req('providers.js'); Q.giveKeys('groq'); await js("refreshKeys().then(()=>api.setAiPlan('cheapest')).then(()=>true)");
+  await js("$('gKeyQ').value='gsk_FAKEFAKEFAKEFAKEFAKEFAKEFAKE';$('gKeyQ').dispatchEvent(new Event('input'));true"); c(await until(async () => /It works/.test(await js("$('gMsgA').textContent")), 9000), `a pasted key is checked by itself: ${await js("$('gMsgA').textContent")}`); await shot('s2ok');
+  await next(/voices into words/); await wait(5000); await shot('s3'); await js("$('gNext').click();true"); await wait(400); c(/free one/.test(await js("$('gMsgL').textContent")), 'no speech yet: says what to do');
+  await js("$('gSkip').click();true"); c(await until(async () => /Say hello/.test(await title())), 'later works'); c(await until(async () => /I can hear you/.test(await js("$('gMsgM').textContent")), 9000), `the mic check hears sound: ${await js("$('gMsgM').textContent")}`); await shot('s4');
+  await next(/about you/); await js("$('gFacts').value='I study nursing. '.repeat(20);$('gFacts').dispatchEvent(new Event('input'));true"); await wait(5500); await shot('s5');
+  await next(/only pretend/); await shot('s6'); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Control', modifiers: ['right'] }); await wait(300);
+  await js("dispatchEvent(new KeyboardEvent('keydown',{code:'ControlRight'}));true"); c(await until(async () => /Groq says/.test(await js("$('gCapt').textContent"))), 'Right Ctrl: the real AI answers'); c(await until(async () => /all you do/.test(await js("$('gMsgT').textContent"))), 'and it says well done'); await shot('s6ok');
+  await js("$('guide').close();true"); await wait(200); await js("$('openGuide').click();true"); c(/only pretend/.test(await title()), 'closed and opened again: the same step');
+  await next(/Almost there|all set/); await shot('s7'); await js("$('gNext').click();true"); c(await until(() => js("$('tour').open && !$('guide').open")), 'the tour opens'); c(await js('S.setupDone && !S.guideStep'), 'setup is saved as done');
+  for (let i = 0; i < 4; i++) {
+    await wait(5200); await shot(`t${i}`); const g = JSON.parse(await js("(()=>{const c=document.querySelector('.tcard').getBoundingClientRect();const hs=[...document.querySelectorAll('.thole')].map(h=>h.getBoundingClientRect());return JSON.stringify({in:c.left>=0&&c.top>=0&&c.right<=innerWidth&&c.bottom<=innerHeight,over:hs.some(h=>h.left<c.right&&h.right>c.left&&h.top<c.bottom&&h.bottom>c.top),n:hs.length,scroll:document.querySelector('.tcard').scrollHeight-document.querySelector('.tcard').clientHeight})})()"));
+    c(g.in && !g.over && g.n >= 1, `stop ${i + 1}: the card is inside the window and not on the spot ${JSON.stringify(g)}`);
+    await js("$('tourNext').click();true"); await wait(300);
+  }
+  c(await js("!$('tour').open && page==='practice' && S.tourDone"), 'ends on Practice'); await wait(600); c(/Tell me about yourself/.test(await js("$('ivQ').textContent")) && await js("$('ivRec').getBoundingClientRect().height>10"), 'with a question ready to answer'); await shot('after');
+  await js("$('tourAgain').click();true"); c(await js("$('tour').open"), 'Settings can play it again'); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' }); await wait(400); c(await js("!$('tour').open"), 'Esc closes it');
+  c(!sent.some((x) => x.ch === 'answer' && x.data.state === 'error'), 'no "Start a call first" behind the setup'); c(Q.errors.length === 0, `no errors ${Q.errors.slice(0, 3).join(' | ')}`);
+}, 0);

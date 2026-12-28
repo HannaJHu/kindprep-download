@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; worker-src blob:; script-src 'self' blob:">
 <title>Kindprep Beta</title>
 <link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="setup.css">
 </head>
 <body data-group="home">
 <div id="captureSign" class="capsign" role="status" aria-live="polite" hidden><i aria-hidden="true"></i><span id="captureSignText">Screen capture is on</span></div>
@@ -913,8 +914,12 @@
         <p class="setlead">Get set up again, or send us a report when something feels off.</p>
         <div class="setgroup">
           <div class="setrow">
-            <div class="setinfo"><b>Setup guide</b><span>Walks you through keys, facts and your voice again.</span></div>
+            <div class="setinfo"><b>Setup guide</b><span>Your key, your mic and your facts, one step at a time.</span></div>
             <div class="setctl"><button id="guideAgain" class="ghost">Open setup guide</button></div>
+          </div>
+          <div class="setrow">
+            <div class="setinfo"><b>Tour</b><span>Shows where things are, in 4 quick stops.</span></div>
+            <div class="setctl"><button id="tourAgain" class="ghost">Play the tour</button></div>
           </div>
         </div>
         <h3 class="setgtitle">Updates</h3>
@@ -1063,6 +1068,8 @@
 <script src="wordfix.js"></script>
 <script src="panel.js"></script>
 <script src="links.js"></script>
+<script src="clips.js"></script>
+<script src="tour.js"></script>
 <script src="guide.js"></script>
 <script src="interview.js"></script>
 <script src="vision.js"></script>

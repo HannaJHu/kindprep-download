@@ -31,7 +31,9 @@ jobs:
         env:
           ID: ${{ vars.KINDPREP_GOOGLE_CLIENT_ID }}
           SECRET: ${{ secrets.KINDPREP_GOOGLE_CLIENT_SECRET }}
-        run: node -e "if (process.env.ID) require('fs').writeFileSync('src/main/cloud-config.json', JSON.stringify({ clientId: process.env.ID, clientSecret: process.env.SECRET || '' }))"
+        shell: bash
+        run: |
+          node -e "if (process.env.ID) require('fs').writeFileSync('src/main/cloud-config.json', JSON.stringify({ clientId: process.env.ID, clientSecret: process.env.SECRET || '' }))"
       - run: npx --no-install electron-builder --win --publish never
       - name: Download the free speech model for real
         timeout-minutes: 10

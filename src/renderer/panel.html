@@ -33,7 +33,7 @@
     <button data-tab="settings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Settings</span> <i class="dot" id="dotKeys" hidden></i></button>
   </nav>
   <div class="spacer"></div>
-  <div class="sidebtns"><button id="openGuide" class="ghost small">Setup guide</button></div>
+  <div class="sidebtns"><button id="updatePill" class="primary small" hidden>Update ready</button><button id="openGuide" class="ghost small">Setup guide</button></div>
   <button id="sideUpdateReady" class="ghost small sideupready" hidden>An update is ready</button>
 </aside>
 
@@ -927,7 +927,7 @@
         <div class="setgroup">
           <div class="setrow">
             <div class="setinfo"><b>App version</b><span class="version" id="version"></span><span id="updateState" class="muted small">Checking for updates...</span></div>
-            <div class="setctl sideupdate"><button id="updateInstall" class="primary small" hidden>Update now</button><button id="updateCheck" class="ghost small">Check for updates</button></div>
+            <div class="setctl sideupdate"><button id="updateInstall" class="primary small" hidden>Update now</button><button id="newsAgain" class="ghost small">What's new</button><button id="updateCheck" class="ghost small">Check for updates</button></div>
           </div>
         </div>
         <h3 class="setgtitle">Privacy and contact</h3>
@@ -1055,6 +1055,19 @@
 </dialog>
 <dialog id="careDlg" aria-labelledby="careH"><h2 id="careH">Please talk to someone</h2><p id="careText"></p><div class="row"><span class="grow"></span><button id="careClose" class="primary">Close</button></div></dialog>
 
+<div id="updatePop" class="updatepop" role="dialog" aria-labelledby="popTitle" aria-describedby="popText" hidden>
+  <h2 id="popTitle">There's a new update</h2>
+  <p id="popText"></p>
+  <p id="popMsg" class="small" role="status"></p>
+  <div class="row"><button id="popLater" class="ghost" type="button">Later</button><button id="popGo" class="primary" type="button">Update now</button></div>
+</div>
+
+<dialog id="newsDlg" aria-labelledby="newsTitle">
+  <h2 id="newsTitle">What's new in Kindprep</h2>
+  <ul id="newsList"></ul>
+  <div class="row"><button id="newsClose" class="ghost" type="button">Got it</button><button id="newsGo" class="primary" type="button">Show me</button></div>
+</dialog>
+
 <dialog id="oldDlg" aria-labelledby="oldTitle">
   <h2 id="oldTitle">Find my old work</h2>
   <p id="oldMsg" role="status"></p>
@@ -1086,5 +1099,7 @@
 <script src="guide.js"></script>
 <script src="interview.js"></script>
 <script src="vision.js"></script>
+<script src="whatsnew.js"></script>
+<script src="news.js"></script>
 </body>
 </html>

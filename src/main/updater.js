@@ -1,6 +1,6 @@
 // Keeps the installed app up to date from GitHub Releases.
-// It checks when the app opens and every 6 hours. A new version downloads in the background,
-// then installs when you close Kindprep, or right away if you click "Update now" on Home.
+// It checks when the app opens and every hour. A new version downloads in the background,
+// then installs when you close Kindprep, or right away if you click "Update now" in the pop-up.
 // Only runs in the installed app (not when started with npm start).
 const { app } = require('electron');
 
@@ -27,7 +27,7 @@ function startUpdater(onStatus, opts = {}) {
   autoUpdater.on('update-downloaded', (i) => { autoUpdater.autoInstallOnAppQuit = true; set({ status: 'ready', latest: i.version, message: `Version ${i.version} is ready. Click "Update now", or it installs when you close Kindprep.` }); });
   autoUpdater.on('error', (e) => { if (state.status !== 'ready') set({ status: 'error', message: `Could not check for updates (${String(e?.message || e).slice(0, 120)}). Check your internet.` }); });
   check();
-  setInterval(check, 6 * 60 * 60 * 1000);
+  setInterval(check, 60 * 60 * 1000);
 }
 
 function check() {

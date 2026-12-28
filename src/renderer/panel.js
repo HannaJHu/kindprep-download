@@ -1695,9 +1695,10 @@ $('codexTest').addEventListener('click', async () => {
 
 // ---------- updates ----------
 function showUpdate(u) {
+  window.News?.update(u);
   $('updateState').textContent = u.status === 'ready' ? 'An update is ready.' : (u.message && u.message.length < 40 ? u.message : '');
   $('updateInstall').hidden = u.status !== 'ready';
-  $('sideUpdateReady').hidden = u.status !== 'ready';
+  $('sideUpdateReady').hidden = true; // the Update ready button (news.js) replaced it
   $('version').textContent = `Version ${u.current}${u.status === 'ready' ? ` (${u.latest} ready)` : ''}`;
 }
 $('wipeAll').addEventListener('click', async () => { window.Undo?.flush(); const r = await api.deleteAllData(); if (!r.ok && r.error) warn(r.error); });

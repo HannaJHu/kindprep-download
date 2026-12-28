@@ -1,7 +1,7 @@
 // The spotlight tour: 4 short stops, after setup. Skip on every stop, Esc closes, arrow keys move.
-// It never opens by itself twice. Settings, Help can play it again.
+// It never opens by itself twice. Settings, Help can play it again. What's new (news.js) uses the same spotlight.
 (function () {
-  const STOPS = [
+  const FIRST = [
     { tab: 'practice', at: ['[data-tab="practice"]', '#ivRec'], clip: 'practice', title: 'Start here, on your own', text: 'Answer out loud. Kindprep tells you one thing to fix.' },
     { tab: 'interviews', at: ['#navIv', '#ivNewFromList'], clip: 'ivs', title: 'One card for each interview', text: 'Save your best answers. They show word for word in a call.' },
     { tab: 'live', at: ['[data-tab="live"]', '#callBtn'], clip: 'how', title: 'Press this before a real call', text: 'Tell everyone first, put on headphones, then click Start call.' },
@@ -13,7 +13,7 @@
     <div class="tcard"><div id="tourClip"></div><p class="tcount" id="tourCount"></p><h2 id="tourTitle"></h2><p id="tourText"></p>
     <div class="row"><button type="button" class="linkbtn" id="tourSkip">Skip the tour</button><span class="grow"></span><button type="button" class="ghost" id="tourBack">Back</button><button type="button" class="primary" id="tourNext">Next</button></div></div>`;
   document.body.append(d); const $ = (id) => document.getElementById(id); const card = d.querySelector('.tcard');
-  let i = 0; let before = null;
+  let i = 0; let before = null; let STOPS = FIRST; let own = null; // own: { skip, last, done } for another list of stops
   const seen = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth ? r : null; };
   function place() {
     if (!d.open) return; card.classList.remove('mini'); // mini: no room beside the spot, so the picture is left out
@@ -32,16 +32,16 @@
     const best = spots.reduce((a, b) => (hits(b) < hits(a) ? b : a)); card.style.left = `${best[0]}px`; card.style.top = `${best[1]}px`; return hits(best);
   }
   function show(n) {
-    i = n; const s = STOPS[i]; window.RM.showTab(s.tab);
+    i = n; const s = STOPS[i]; window.RM.showTab(s.tab); if (s.sec) window.setSection?.(s.sec);
     $('tourTitle').textContent = s.title; $('tourText').textContent = s.text; $('tourCount').textContent = `${i + 1} of ${STOPS.length}`;
-    $('tourClip').innerHTML = `<div data-clip="${s.clip}"></div>`; window.Clips.mount($('tourClip'));
-    $('tourBack').hidden = !i; $('tourSkip').hidden = i === STOPS.length - 1; $('tourNext').textContent = i === STOPS.length - 1 ? 'Start practicing' : 'Next';
+    $('tourClip').hidden = !s.clip || !window.Clips; $('tourClip').innerHTML = s.clip ? `<div data-clip="${s.clip}"></div>` : ''; if (s.clip) window.Clips?.mount($('tourClip'));
+    $('tourBack').hidden = !i; $('tourSkip').hidden = i === STOPS.length - 1; $('tourNext').textContent = i === STOPS.length - 1 ? own?.last || 'Start practicing' : 'Next'; $('tourSkip').textContent = own?.skip || 'Skip the tour';
     const el = document.querySelector(s.at[s.at.length - 1]); el?.scrollIntoView({ block: 'center', behavior: 'instant' });
     place(); [120, 400, 900].forEach((ms) => setTimeout(place, ms)); // the page may still be filling in
     if (!calm()) card.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
     $('tourNext').focus();
   }
-  async function end(done) { d.close(); if (!window.RM.S?.tourDone) await window.RM.save({ tourDone: true }); if (done) window.RM.showTab('practice'); else if (before?.isConnected) before.focus(); }
+  async function end(done) { d.close(); if (own) { const f = own.done; own = null; if (before?.isConnected) before.focus(); f?.(); return; } if (!window.RM.S?.tourDone) await window.RM.save({ tourDone: true }); if (done) window.RM.showTab('practice'); else if (before?.isConnected) before.focus(); }
   $('tourNext').addEventListener('click', () => (i === STOPS.length - 1 ? end(true) : show(i + 1)));
   $('tourBack').addEventListener('click', () => show(Math.max(0, i - 1)));
   $('tourSkip').addEventListener('click', () => end(false));
@@ -49,6 +49,6 @@
   d.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' && i < STOPS.length - 1) show(i + 1); if (e.key === 'ArrowLeft' && i) show(i - 1); });
   addEventListener('resize', place); document.addEventListener('scroll', place, true);
   // A call never gets a tour on top of it.
-  window.Tour = { open() { if (document.body.classList.contains('incall')) { window.RM.warn('End the call first, then play the tour.'); return; } before = document.activeElement; if (!d.open) d.showModal(); show(0); }, get isOpen() { return d.open; } };
-  $('tourAgain').addEventListener('click', () => window.Tour.open());
+  window.Tour = { open(stops, opts) { if (document.body.classList.contains('incall')) { window.RM.warn('End the call first, then play the tour.'); return; } STOPS = stops || FIRST; own = stops ? opts || {} : null; before = document.activeElement; if (!d.open) d.showModal(); show(0); }, get isOpen() { return d.open; } };
+  $('tourAgain')?.addEventListener('click', () => window.Tour.open());
 })();

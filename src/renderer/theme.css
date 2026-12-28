@@ -2297,3 +2297,17 @@ dialog#privacyDlg > h2, dialog#careDlg > h2 { font: 400 22px/1.25 var(--serif); 
 #oldDlg .oldpath { overflow-wrap: anywhere; }
 #oldList .setrow { gap: 14px; }
 #oldWorkRow[hidden] { display: none; }
+
+/* Update pop-up, the sidebar button, and What's new */
+.updatepop { position: fixed; right: 22px; bottom: 22px; z-index: 65; width: min(360px, calc(100vw - 44px)); padding: 20px 22px; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 18px 50px rgba(40,30,10,.28); animation: popin .28s ease-out; }
+.updatepop[hidden], #updatePill[hidden], #newsAgain[hidden] { display: none; }
+.updatepop h2, #newsDlg h2 { margin: 0 0 6px; font-size: 20px; }
+.updatepop p { margin: 0 0 6px; } .updatepop #popMsg:empty { display: none; }
+.updatepop .row, #newsDlg .row { justify-content: flex-end; margin-top: 14px; }
+@keyframes popin { from { opacity: 0; transform: translateY(14px); } }
+.sidebtns { flex-wrap: wrap; } .sidebtns #updatePill { flex: 1 0 100%; padding: 8px; }
+#newsDlg { width: min(520px, 92vw); padding: 26px 28px; border: none; border-radius: 20px; background: var(--card); color: var(--text); box-shadow: 0 20px 60px rgba(40,30,10,.25); }
+#newsDlg::backdrop { background: rgba(40, 32, 20, .35); }
+#newsList { list-style: none; margin: 14px 0 0; padding: 0; } #newsList li { display: grid; gap: 2px; padding: 12px 0; border-top: 1px solid var(--line); } #newsList span { color: var(--muted); }
+#tourClip[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .updatepop { animation: none; } }

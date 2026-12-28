@@ -16,7 +16,8 @@ class WordCounter {
     const lower = ` ${text.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ')} `;
     for (const f of this.fillers) {
       const re = new RegExp(` ${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} `, 'g');
-      const n = (lower.match(re) || []).length;
+      let n = (lower.match(re) || []).length;
+      if (f === 'like') n -= (lower.match(/ (?:i|you|we|they|people|would|i'd|we'd|they'd|to|don't|really|also|feel|feels|look|looks|sound|sounds|seem|seems|things|something|anything) (?=like )/g) || []).length; // "I like helping" is a real word
       if (n) this.filler[f] = (this.filler[f] || 0) + n;
     }
     for (const w of lower.trim().split(' ')) {

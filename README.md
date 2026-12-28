@@ -14,7 +14,7 @@ You need Windows 10 or 11.
 
 1. Open the file you downloaded.
 2. Windows may say "Windows protected your PC". This shows because the app is new and not signed yet. Click **More info**, then **Run anyway**. Only do this if you got the file from this page.
-3. Kindprep opens and walks you through setup. It takes about 10 minutes. Later, type **Kindprep Beta** in Windows search to open it.
+3. Kindprep opens and walks you through setup. It takes 5 to 10 minutes. Later, type **Kindprep Beta** in Windows search to open it.
 
 New versions install by themselves when you close the app.
 

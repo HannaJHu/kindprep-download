@@ -635,6 +635,8 @@ $('callBtn').addEventListener('click', () => {
   if (goPending) return;
   if (inCall || starting) { stopCall(); return; }
   if (Capture.streams.length) { warn('Stop the sample recording first.'); return; }
+  // Say what is missing before any questions, not after.
+  if (S && (S.sttEngine === 'deepgram' ? !KEYS.deepgram : !MODEL.ready)) { warn(MODEL.busy ? 'The speech download is still running. Try again in a few minutes.' : "Kindprep can't hear calls yet. Get the free speech-to-text in Settings, Calls and audio.", MODEL.busy ? '' : 'settings', true); if (!MODEL.busy) { showTab('settings'); setSection('calls', true); } return; }
   Capture.open();
   // One question first: which interview is this? (Its answer holds for this call only.)
   // Sales calls have no interview, so there is nothing to ask.
@@ -772,7 +774,7 @@ async function renderBrief(s = S) {
 }
 
 $('expandBtn').disabled = true;
-$('askBtn').textContent = 'Answer now'; $('askBtn').disabled = true; $('askBtn').title = 'Start a call first';
+$('askBtn').textContent = 'Get answer'; $('askBtn').disabled = true; $('askBtn').title = 'Start a call first';
 $('recapBtn').disabled = true; $('shorterBtn').disabled = true;
 
 async function stopCall() { startRun++; Capture.stop(); setLive(false); await api.stopCall(); }

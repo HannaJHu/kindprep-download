@@ -66,7 +66,7 @@ function friendlyError(e) {
   if (/credit balance|insufficient_quota|exceeded your current quota|billing/i.test(m)) return `Out of ${who} credit, or billing is not set up.`;
   if (/api.key|authentication|unauthori[sz]ed|permission|invalid.*key|401|403/i.test(m)) return `Your ${who} key was rejected. Use "Test my keys" in Settings.`;
   if (/overloaded|high demand|UNAVAILABLE|503|529|rate|429|RESOURCE_EXHAUSTED/i.test(m)) return `${who} is busy right now (not your key). It usually clears in a few minutes.`;
-  if (/fetch failed|ENOTFOUND|ECONNRESET|network|timed? ?out/i.test(m)) return `No internet connection to ${who}.`;
+  if (/fetch failed|connection error|ENOTFOUND|ECONNRESET|network|timed? ?out/i.test(m)) return `No internet connection to ${who}.`;
   if (/empty answer/i.test(m)) return `${who} returned an empty answer. Try again, or pick another AI.`;
   if (/\b400\b/.test(m)) return `${who} couldn't handle that request. Try another AI. (${m.replace(/^[^:]*:\s*/, '').slice(0, 140)})`;
   return m;

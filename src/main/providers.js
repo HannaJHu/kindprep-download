@@ -266,6 +266,7 @@ async function stream({ model, keys, geminiKind, system, user, maxTokens = 400, 
     return r;
   } catch (e) {
     if (timedOut) throw new Error(`${name} error 503: no answer after ${Math.round(timeoutMs / 1000)} seconds (busy)`);
+    if (/^fetch failed|ENOTFOUND|EAI_AGAIN/.test(String(e?.message))) throw new Error(`${name} error: fetch failed`); // so the message names the right AI
     if (stalled) throw new Error(`${name} error 503: it stopped in the middle (busy)`);
     throw e;
   } finally { clearTimeout(timer); clearTimeout(stall); if (signal) signal.removeEventListener('abort', stopAll); }

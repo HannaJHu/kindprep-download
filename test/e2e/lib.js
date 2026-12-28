@@ -28,6 +28,8 @@ const servers = [
   http.createServer(async (q, r) => { const b = await body(q); const a = ai.groq; if (/models/.test(q.url)) { r.writeHead(200, { 'content-type': 'application/json' }); r.end('{"data":[]}'); return; }
     a.n++; a.last = b; if (a.mode === 'hang') return;
     if (a.mode === 'error') { r.writeHead(429, { 'content-type': 'application/json' }); r.end('{"error":{"message":"Rate limit reached"}}'); return; }
+    if (a.mode === 'reject') { r.writeHead(401, { 'content-type': 'application/json' }); r.end('{"error":{"message":"Invalid API Key"}}'); return; }
+    if (a.mode === 'offline') { q.socket.destroy(); return; }
     if (a.mode === 'long' && b.length > 30000) { r.writeHead(413, { 'content-type': 'application/json' }); r.end('{"error":{"message":"Request too large"}}'); return; }
     sse(r); r.write(`data: ${JSON.stringify({ choices: [{ delta: { content: typeof a.text === 'function' ? a.text(b) : a.text } }] })}\n\n`); if (a.mode === 'stall') return; r.end('data: [DONE]\n\n'); }),
 ];

@@ -22,6 +22,7 @@
     await window.RM.refreshKeys();
     return r.ok;
   }
+  const NAMES = { claude: 'Claude', groq: 'Groq', gemini: 'Gemini', openai: 'OpenAI', deepgram: 'Deepgram' };
   // Saves the pasted AI keys and really tries each one, so a wrong key is found now and not in a call.
   async function checkAiKeys() {
     await window.RM.save({ geminiKind: $('gKind').value });
@@ -31,9 +32,13 @@
     }
     if (added.length) {
       say('gMsgA', 'Checking your key...');
-      const r = await api.testKeys(); const bad = added.find(([, t]) => r[t] && !r[t].ok);
-      if (bad) { say('gMsgA', `That key didn't work. ${r[bad[1]].msg} Copy it again and paste it here.`, 'warn-msg'); return false; }
-      if (!window.RM.KEYS.anthropic) await api.setAiPlan('cheapest'); // no Claude key: use the AI they do have
+      const r = await api.testKeys(); const bad = added.filter(([, t]) => r[t] && !r[t].ok);
+      const no = bad.filter(([, t]) => r[t].kind === 'rejected'); // a wrong key is taken out again, so it never counts as set up
+      for (const [n] of no) await api.removeKey(n);
+      if (no.length) await window.RM.refreshKeys();
+      if (hasAi() && !window.RM.KEYS.anthropic) await api.setAiPlan('cheapest'); // no Claude key: use the AI they do have
+      if (no.length) { say('gMsgA', `${NAMES[no[0][1]]} said no to that key. Copy it again and paste it here.`, 'warn-msg'); return false; }
+      if (bad.length) { const x = r[bad[0][1]]; say('gMsgA', x.kind === 'offline' ? "You look offline. Your key is saved. Click Next. The pretend call will show if it works." : `Your key is saved, but there is a problem. ${x.msg} You can still click Next.`, 'warn-msg'); return false; } // the next click goes on
       say('gMsgA', '✓ It works. Click Next.', 'ok-msg');
     }
     return true;
@@ -55,11 +60,11 @@
     {
       id: 'hello', clip: 'how', title: 'Know what to say on any call', next: "Let's start",
       html: () => `<p class="lead">Someone asks a question. You press one button. Your own answer shows up on the screen.</p>
-        <p>Setup has a few small steps and takes about 5 minutes. You can stop any time, and it remembers where you were.</p>`,
+        <p>Setup has a few small steps and takes 5 to 10 minutes. You can stop any time, and it remembers where you were.</p>`,
     },
     {
       id: 'you', title: 'First, who are you?',
-      art: () => '<div class="gprev"><span class="muted small">Your first practice question</span><p id="gPrev"></p></div>',
+      art: () => '<div class="gprev"><span class="muted small">Questions will fit you, like this one</span><p id="gPrev"></p></div>',
       html: () => `<p class="lead">So the questions and answers fit you.</p>
         <label>Your name<input id="gName" type="text" maxlength="60" autocomplete="off" placeholder="Sam Lee"></label>
         <label>What you do or study<input id="gField" type="text" maxlength="80" autocomplete="off" placeholder="nursing student"></label>`,
@@ -72,7 +77,7 @@
     },
     {
       id: 'ai', clip: 'key', skip: 'Do this later', title: () => `${first() ? `${esc(first())}, let's` : "Let's"} get your free AI key`,
-      html: () => `<p class="lead">A key lets Kindprep use an AI for you. Groq gives you one for free, with no card.</p>
+      html: () => `<p class="lead">A key is like a password that lets Kindprep use an AI. You copy it once. Groq gives you one for free.</p>
         <ol class="gsteps"><li>${link('https://console.groq.com/keys', 'Open Groq', 'primary')} and sign in.</li><li>Click <b>Create API Key</b>, name it anything, then click <b>Copy</b>.</li><li>Come back and paste it here.</li></ol>
         ${keyField('gKeyQ', 'Groq key', 'gsk_...')}
         <p id="gMsgA" class="muted" role="status">${hasAi() ? '✓ You already have a key. Click Next.' : ''}</p>
@@ -112,14 +117,15 @@
         const r = await saveKey('deepgram', 'gKeyD', 'gMsgD'); if (r === false) return false;
         if (r) {
           say('gMsgD', 'Checking your key...'); const t = await api.testKeys();
-          if (t.deepgram && !t.deepgram.ok) { say('gMsgD', `That key didn't work. ${t.deepgram.msg}`, 'warn-msg'); return false; }
-          await window.RM.save({ sttEngine: 'deepgram' }); say('gMsgD', '✓ It works. Click Next.', 'ok-msg');
+          if (t.deepgram?.kind === 'rejected') { await api.removeKey('deepgram'); await window.RM.refreshKeys(); say('gMsgD', 'Deepgram said no to that key. Copy it again and paste it here.', 'warn-msg'); return false; }
+          await window.RM.save({ sttEngine: 'deepgram' });
+          if (t.deepgram && !t.deepgram.ok) { say('gMsgD', 'You look offline. Your key is saved. You can click Next.', 'warn-msg'); return false; } say('gMsgD', '✓ It works. Click Next.', 'ok-msg');
         }
         return true;
       },
       run: async () => {
         if (await STEPS.find((x) => x.id === 'hear').deepgram() === false) return false;
-        if (!canHear() && !window.RM.MODEL.busy) { say('gMsgL', 'Click Get the free one, or click Do this later.', 'warn-msg'); return false; }
+        if (!canHear() && !window.RM.MODEL.busy) { say('gMsgL', `Click ${$('gLocal').textContent}, or click Do this later.`, 'warn-msg'); return false; }
         return true;
       },
     },
@@ -187,7 +193,7 @@
     {
       id: 'done', skip: "I'll look around myself", title: () => `${left().length ? 'Almost there' : "You're all set"}${first() ? `, ${esc(first())}` : ''}`, next: 'Show me around',
       art: () => { const S = window.RM.S || {}; const row = (ok, t, wait) => `<li class="${ok ? 'ok' : ''}">${ok ? '✓' : wait ? '…' : '○'} ${t}</li>`; return `<ul class="gcheck">${row(hasAi(), 'An AI key')}${row(canHear(), window.RM.MODEL.busy ? 'Hearing (still downloading)' : 'Hearing', window.RM.MODEL.busy)}${row((S.factSheet || '').trim().length >= 200, 'Facts about you')}</ul>`; },
-      html: () => `<p class="lead">${left().length ? `${left().join(' and ')} can wait. Home shows you what is left.` : 'Everything you need is ready.'}</p>
+      html: () => `<p class="lead">${left().length ? `${left().length === 1 ? 'One thing is' : left().length === 2 ? 'Two things are' : 'Three things are'} left. Home shows you ${left().length === 1 ? 'what to do' : 'each one'}.` : 'Everything you need is ready.'}</p>
         <p>Next is a tour with 4 quick stops. It takes under a minute.</p>
         <p class="muted small">Before a real call, tell everyone you use Kindprep and check that the rules allow it.</p>`,
       run: async () => { await finish(); window.Tour.open(); return true; },
@@ -205,7 +211,7 @@
       await api.iv.addQuestions(g.id, STARTERS.join('\n')); await api.iv.setActive(g.id); await window.IV?.reload(g.id);
     } catch { /* Practice still offers to get questions */ }
   }
-  async function finish() { dlg.close(); await starters(); await window.RM.save({ setupDone: true, guideStep: '' }); window.RM.refreshHome(); }
+  async function finish() { dlg.close(); await window.RM.save({ setupDone: true, guideStep: '' }); window.RM.refreshHome(); }
 
   const leave = () => { offs.splice(0).forEach((f) => f()); clearTimeout(onPaste.t); };
   function render() {
@@ -238,7 +244,7 @@
   $('gClose').addEventListener('click', () => { try { localStorage.setItem('rmGuideClosed', '1'); } catch { /* ignore */ } dlg.close(); });
   $('gBack').addEventListener('click', () => { if (step > 0) go(-1, false); });
   // Closing with Esc counts as "later": it opens again next time until finished.
-  dlg.addEventListener('close', () => { leave(); window.RM.refreshHome(); });
+  dlg.addEventListener('close', () => { leave(); starters().then(window.RM.refreshHome); }); // closed early: Practice still has questions
 
   // Opens where they stopped last time. After setup is done, it starts at the beginning.
   window.Guide = { refresh() { if (dlg.open && step === STEPS.length - 1) render(); else if (dlg.open) modelLine(); },
@@ -264,6 +270,8 @@
     const s = await api.getSettings();
     if (!s.privacySeen) await privacy();
     if (s.setupDone) return;
+    // The app was closed while the free speech download was running: carry on with it.
+    if (s.sttEngine === 'local' && !(await api.modelStatus()).ready) window.RM.getModel();
     try { if (localStorage.getItem('rmGuideClosed') === '1') return; } catch { /* ignore */ }
     window.Guide.open();
   };

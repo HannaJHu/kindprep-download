@@ -11,7 +11,10 @@ Q.start(async ({ js, until, shot, win, sent }) => {
   await js("$('gName').value='Sam Lee';$('gField').value='nursing student';$('gField').dispatchEvent(new Event('input'));true"); await shot('s1');
   await next(/Sam, let's get your free AI key/); await wait(7500); await shot('s2');
   await js("$('gNext').click();true"); c(await until(async () => /Paste a key first/.test(await js("$('gMsgA').textContent"))), 'no key: says what to do');
-  Q.req('providers.js'); Q.giveKeys('groq'); await js("refreshKeys().then(()=>api.setAiPlan('cheapest')).then(()=>true)");
+  // A wrong key never counts as set up. A good key pasted offline is kept.
+  const paste = (v) => js(`$('gKeyQ').value='${v}';$('gKeyQ').dispatchEvent(new Event('input'));true`); const msgA = () => js("$('gMsgA').textContent");
+  Q.ai.groq.mode = 'reject'; await paste('gsk_WRONGWRONGWRONGWRONGWRONG'); c(await until(async () => /Groq said no/.test(await msgA()), 9000), `wrong key: ${await msgA()}`); c(!Q.keys.groq, 'the wrong key is taken out again');
+  Q.ai.groq.mode = 'offline'; await paste('gsk_GOODGOODGOODGOODGOODGOOD'); c(await until(async () => /look offline/.test(await msgA()), 9000), `offline: ${await msgA()}`); c(Boolean(Q.keys.groq) && /gpt-oss|llama/.test(await js('S.smartModel')), 'the key is kept and Groq is picked'); Q.ai.groq.mode = 'ok'; 
   await js("$('gKeyQ').value='gsk_FAKEFAKEFAKEFAKEFAKEFAKEFAKE';$('gKeyQ').dispatchEvent(new Event('input'));true"); c(await until(async () => /It works/.test(await js("$('gMsgA').textContent")), 9000), `a pasted key is checked by itself: ${await js("$('gMsgA').textContent")}`); await shot('s2ok');
   await next(/voices into words/); await wait(5000); await shot('s3'); await js("$('gNext').click();true"); await wait(400); c(/free one/.test(await js("$('gMsgL').textContent")), 'no speech yet: says what to do');
   await js("$('gSkip').click();true"); c(await until(async () => /Say hello/.test(await title())), 'later works'); c(await until(async () => /I can hear you/.test(await js("$('gMsgM').textContent")), 9000), `the mic check hears sound: ${await js("$('gMsgM').textContent")}`); await shot('s4');
@@ -21,8 +24,8 @@ Q.start(async ({ js, until, shot, win, sent }) => {
   await js("$('guide').close();true"); await wait(200); await js("$('openGuide').click();true"); c(/only pretend/.test(await title()), 'closed and opened again: the same step');
   await next(/Almost there|all set/); await shot('s7'); await js("$('gNext').click();true"); c(await until(() => js("$('tour').open && !$('guide').open")), 'the tour opens'); c(await js('S.setupDone && !S.guideStep'), 'setup is saved as done');
   for (let i = 0; i < 4; i++) {
-    await wait(5200); await shot(`t${i}`); const g = JSON.parse(await js("(()=>{const c=document.querySelector('.tcard').getBoundingClientRect();const hs=[...document.querySelectorAll('.thole')].map(h=>h.getBoundingClientRect());return JSON.stringify({in:c.left>=0&&c.top>=0&&c.right<=innerWidth&&c.bottom<=innerHeight,over:hs.some(h=>h.left<c.right&&h.right>c.left&&h.top<c.bottom&&h.bottom>c.top),n:hs.length,scroll:document.querySelector('.tcard').scrollHeight-document.querySelector('.tcard').clientHeight})})()"));
-    c(g.in && !g.over && g.n >= 1, `stop ${i + 1}: the card is inside the window and not on the spot ${JSON.stringify(g)}`);
+    await wait(5200); await shot(`t${i}`); const g = JSON.parse(await js("(()=>{const c=document.querySelector('.tcard').getBoundingClientRect();const hs=[...document.querySelectorAll('.tring')].map(h=>h.getBoundingClientRect());return JSON.stringify({in:c.left>=0&&c.top>=0&&c.right<=innerWidth&&c.bottom<=innerHeight,over:hs.some(h=>h.left<c.right&&h.right>c.left&&h.top<c.bottom&&h.bottom>c.top),n:hs.length,scroll:document.querySelector('.tcard').scrollHeight-document.querySelector('.tcard').clientHeight})})()"));
+    c(g.in && !g.over && g.n >= (i === 3 ? 1 : 2), `stop ${i + 1}: the card is inside the window and not on the spot ${JSON.stringify(g)}`);
     await js("$('tourNext').click();true"); await wait(300);
   }
   c(await js("!$('tour').open && page==='practice' && S.tourDone"), 'ends on Practice'); await wait(600); c(/Tell me about yourself/.test(await js("$('ivQ').textContent")) && await js("$('ivRec').getBoundingClientRect().height>10"), 'with a question ready to answer'); await shot('after');

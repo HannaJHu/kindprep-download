@@ -1116,15 +1116,16 @@ function setupIPC() {
           break; // a key or billing problem: trying other models won't help
         }
       }
-      out[p] = { ok: false, msg: claude.friendlyError(last), detail: String(last?.message || last).slice(0, 300) };
+      const why = claude.friendlyError(last);
+      out[p] = { ok: false, msg: why, kind: /was rejected/.test(why) ? 'rejected' : /No internet/.test(why) ? 'offline' : 'other', detail: String(last?.message || last).slice(0, 300) };
     };
     const dg = async () => {
       const k = store.getKey('deepgram');
       if (!k) { out.deepgram = { ok: false, msg: 'No key saved.' }; return; }
       try {
         const r = await fetch('https://api.deepgram.com/v1/projects', { headers: { Authorization: `Token ${k}` } });
-        out.deepgram = r.ok ? { ok: true, msg: 'Works.' } : { ok: false, msg: `Deepgram rejected the key (${r.status}).` };
-      } catch (e) { out.deepgram = { ok: false, msg: `No internet connection to Deepgram. ${e.message}` }; }
+        out.deepgram = r.ok ? { ok: true, msg: 'Works.' } : { ok: false, kind: r.status === 401 || r.status === 403 ? 'rejected' : 'other', msg: `Deepgram rejected the key (${r.status}).` };
+      } catch (e) { out.deepgram = { ok: false, kind: 'offline', msg: `No internet connection to Deepgram. ${e.message}` }; }
     };
     await refreshModels();
     const cat = liveCatalog();
@@ -2252,7 +2253,7 @@ If the snippets don't answer the question, say so plainly and say what they do m
     if (voice) { voice.stream.close(); voice = null; } // a second click before the first finished
     const dgKey = store.getKey('deepgram');
     const useLocal = settings.sttEngine === 'local' || !dgKey; // follow your Settings choice
-    if (useLocal && !localstt.modelReady(modelsRoot())) return { ok: false, error: dgKey ? 'Download the free speech model in Settings first, or switch speech-to-text to Deepgram.' : 'Add a Deepgram key or download the free speech model first.' };
+    if (useLocal && !localstt.modelReady(modelsRoot())) return { ok: false, error: dgKey ? 'Download the free speech model in Settings first, or switch speech-to-text to Deepgram.' : 'Kindprep can\'t hear you yet. Get the free speech-to-text in Settings, Calls and audio.' };
     const finals = []; let live = '';
     const onSegment = (seg) => {
       if (!seg.text) return;

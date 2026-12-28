@@ -3,7 +3,7 @@
 (function () {
   const STOPS = [
     { tab: 'practice', at: ['[data-tab="practice"]', '#ivRec'], clip: 'practice', title: 'Start here, on your own', text: 'Answer out loud. Kindprep tells you one thing to fix.' },
-    { tab: 'interviews', at: ['#navIv', '#ivOpenNew'], clip: 'ivs', title: 'One card for each interview', text: 'Save your best answers. They show word for word in a call.' },
+    { tab: 'interviews', at: ['#navIv', '#ivNewFromList'], clip: 'ivs', title: 'One card for each interview', text: 'Save your best answers. They show word for word in a call.' },
     { tab: 'live', at: ['[data-tab="live"]', '#callBtn'], clip: 'how', title: 'Press this before a real call', text: 'Tell everyone first, put on headphones, then click Start call.' },
     { tab: 'settings', at: ['[data-tab="settings"]'], clip: 'set', title: 'Change anything here', text: 'Your key, the captions, and this tour again.' },
   ];
@@ -16,17 +16,20 @@
   let i = 0; let before = null;
   const seen = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth ? r : null; };
   function place() {
-    if (!d.open) return;
+    if (!d.open) return; card.classList.remove('mini'); // mini: no room beside the spot, so the picture is left out
     const rs = STOPS[i].at.map((q) => seen(document.querySelector(q))).filter(Boolean).map((r) => ({ x: r.left - 6, y: r.top - 6, w: r.width + 12, h: r.height + 12 }));
     const draw = (cls) => rs.map((r) => `<rect class="${cls}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="12"/>`).join('');
     $('tholes').innerHTML = draw('thole'); $('trings').innerHTML = draw('tring');
     // The card goes next to the spot, inside the window, and never on top of a spot.
+    if (put(rs) > 0) { card.classList.add('mini'); put(rs); }
+  }
+  function put(rs) {
     const w = card.offsetWidth; const h = card.offsetHeight; const gap = 18; const M = 12;
     const fit = (x, y) => [Math.min(Math.max(M, x), innerWidth - w - M), Math.min(Math.max(M, y), innerHeight - h - M)];
     const hits = ([x, y]) => rs.reduce((n, r) => n + Math.max(0, Math.min(x + w, r.x + r.w) - Math.max(x, r.x)) * Math.max(0, Math.min(y + h, r.y + r.h) - Math.max(y, r.y)), 0);
     const t = rs[0]; const u = rs[1];
-    const spots = t ? [...(u ? [fit(u.x, u.y + u.h + gap), fit(u.x + u.w - w, u.y + u.h + gap), fit(u.x, u.y - h - gap)] : []), fit(t.x + t.w + gap, t.y - 20), fit((innerWidth - w) / 2, (innerHeight - h) / 2)] : [fit((innerWidth - w) / 2, (innerHeight - h) / 2)];
-    const best = spots.reduce((a, b) => (hits(b) < hits(a) ? b : a)); card.style.left = `${best[0]}px`; card.style.top = `${best[1]}px`;
+    const spots = t ? [...(u ? [fit(u.x, u.y + u.h + gap), fit(u.x + u.w - w, u.y + u.h + gap), fit(u.x, u.y - h - gap)] : []), fit(t.x + t.w + gap, t.y - 20), ...[[1, 0], [0, 1], [1, 1], [0, 0], [0.5, 0.5]].map(([a, b]) => fit(a ? (innerWidth - w - M) * a : t.x + t.w + gap, (innerHeight - h - M) * b))] : [fit((innerWidth - w) / 2, (innerHeight - h) / 2)];
+    const best = spots.reduce((a, b) => (hits(b) < hits(a) ? b : a)); card.style.left = `${best[0]}px`; card.style.top = `${best[1]}px`; return hits(best);
   }
   function show(n) {
     i = n; const s = STOPS[i]; window.RM.showTab(s.tab);

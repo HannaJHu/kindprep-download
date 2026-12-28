@@ -1267,7 +1267,7 @@
   document.querySelectorAll('#ivSubnav button').forEach((b) => b.addEventListener('click', () => sub(b.dataset.sub)));
   let creating = false;
   $('ivCreate').addEventListener('click', async () => {
-    const company = $('ivCompany').value.trim(); if (!company) { $('ivCompany').focus(); return; }
+    const company = $('ivCompany').value.trim(); if (!company) { $('ivCompany').focus(); $('ivCompany').reportValidity(); return; }
     if (creating) return; creating = true; // a double click makes one interview, not two
     const data = { company, stage: $('ivStage').value, role: $('ivRole').value.trim(), posting: $('ivPosting').value.trim(), interviewer: $('ivInterviewer').value.trim(), when: $('ivWhen').value };
     const isEdit = $('ivCreate').textContent === 'Save details' && iv();

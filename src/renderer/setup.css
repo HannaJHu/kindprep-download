@@ -77,3 +77,5 @@ dialog#tour::backdrop { background: transparent; }
 #tourClip .cplay { bottom: -46px; }
 @media (max-width: 860px) { #guideBody { grid-template-columns: minmax(0, 1fr); } .gart { display: none; } #guideBody:has(.gmic, .gcall) { overflow-y: auto; } .gart:has(.gmic, .gcall) { display: flex; } }
 @media (prefers-reduced-motion: reduce) { .tring { animation: none; } }
+.tcard.mini #tourClip { display: none; }
+:root[data-theme="dark"] { color-scheme: dark; } /* dark scrollbars */

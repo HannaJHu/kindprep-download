@@ -9,7 +9,7 @@ const wipe = require('./wipe');
 // keys and words to a different server.
 if (app.isPackaged) for (const k of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_BASE_URL', 'GEMINI_BASE_URL', 'GROQ_BASE_URL', 'DEEPGRAM_URL']) delete process.env[k];
 const store = require('./store');
-const { flushSaved } = require('./safefile');
+const { flushSaved, onStuck } = require('./safefile');
 const claude = require('./claude');
 const triggers = require('./triggers');
 const { DeepgramStream, costPerMinute, probe: probeDeepgram } = require('./deepgram');
@@ -61,8 +61,10 @@ const swaps = require('./swaps');
 const sendBoth = (ch, data) => { send(panel, ch, data); ov?.send(ch, data); };
 // 1.0.9: Word swaps on every answer on screen, even while it streams in (see swaps.js).
 const swapper = { head: null, body: null };
+let shownAt = 0; // when answer words last came on screen
 const both = (ch, data) => {
   if (ch !== 'answer' || !data) return sendBoth(ch, data);
+  if (/^(head|body|done)$/.test(data.state)) shownAt = Date.now();
   const list = swaps.withBuiltIns(settings);
   if (!list.length) return sendBoth(ch, data);
   const st = data.state;
@@ -321,7 +323,7 @@ async function preflight() {
     if (!keys[p]) return item('ai', 'warn', 'AI answers', `No ${name} key saved.`, `Add your ${name} key in Settings, Keys, or pick another AI.`);
     const t1 = Date.now();
     try {
-      await providers.stream({ model, keys, geminiKind: settings.geminiKind, system: 'Reply with OK.', user: 'Say OK.', maxTokens: 5, timeoutMs: 2800 });
+      await providers.stream({ model, keys, geminiKind: settings.geminiKind, system: 'Reply with OK.', user: 'Say OK.', maxTokens: 64, timeoutMs: 2800 });
       const ms = Date.now() - t1;
       if (others.length) return item('ai', 'warn', 'AI answers', `${name} works. The headline AI has no key.`, `Add its key in Settings, or hide the headline on the Live call page.`, ms);
       return item('ai', 'ok', 'AI answers', `${name} answered in ${(ms / 1000).toFixed(1)} s.`, '', ms);
@@ -460,8 +462,8 @@ async function onTurn(turn) {
     if (!settings.alwaysAnswer || aiDone() || call.flushing) return;
     let q = isQuestion(turn.text);
     if (q === 'maybe' && store.hasKey('anthropic')) {
-      // No reply in 2 seconds, or Claude has a problem: answer. Answering by mistake beats staying quiet.
-      let t; try { q = (await Promise.race([claude.isQuestionLLM({ apiKey: store.getKey('anthropic'), settings, text: turn.text }), new Promise((_r, no) => { t = setTimeout(() => no(new Error('slow')), 2000); })])) ? 'yes' : 'no'; } catch { q = 'yes'; } finally { clearTimeout(t); }
+      // No reply in 2 seconds, or Claude has a problem: answer. Answering by mistake beats staying quiet,
+      let t; try { q = (await Promise.race([claude.isQuestionLLM({ apiKey: store.getKey('anthropic'), settings, text: turn.text }), new Promise((_r, no) => { t = setTimeout(() => no(new Error('slow')), 2000); })])) ? 'yes' : 'no'; } catch { q = /\b(walk|tell|talk|take|give|show) (me|us)\b|\bdescribe\b/i.test(turn.text) || !(call?.answering || Date.now() - shownAt < 20000) ? 'yes' : 'no'; } finally { clearTimeout(t); } // but never over an answer being read
     } else if (q === 'maybe') q = 'yes'; // no Claude key to decide: answering by mistake beats staying quiet
     if (q === 'yes' && call) askAnswer('auto'); // the call may have ended while Claude was deciding
   }
@@ -935,7 +937,7 @@ async function askAnswer(source, line = '') {
   const over = () => { if (call && call.answering === ctrl) call.answering = null; }; // until then, a new tap stops this one, backups too
 
   // It stopped after only a few words: start clean with a backup instead of leaving half a sentence.
-  if (b.status === 'rejected' && backups.length && (headText + bodyText).trim() && (headText + bodyText).trim().split(/\s+/).length < 15) {
+  if (b.status === 'rejected' && backups.length && (headText + bodyText).trim() && (headText + bodyText).trim().split(/\s+/).length < 15 && !/[.!?]["')]?$/.test((headText + bodyText).trim())) {
     headText = ''; bodyText = ''; both('answer', { state: 'start', source, heard, heardFrom, match: matchInfo, qtype });
   }
   // Failed with nothing on screen: the backups get a turn. With no headline (the usual setting), only the body can fail.
@@ -2374,7 +2376,8 @@ app.whenReady().then(() => {
   interviews.setFacts(settings.factSheet); // her project words fix misheard words in questions
   interviews.setWords(settings.myWords); // and so do My words
   readMyFiles().catch(() => {});
-  app.on('before-quit', () => { spending.flush(); flushSaved(); });
+  app.on('before-quit', () => { spending.flush(); if (!flushSaved()) dialog.showErrorBox('Your last change was not saved', 'Another program is holding the file, like antivirus or a backup app. Your older work is safe.'); });
+  onStuck(() => send(panel, 'status', { saveStuck: true }));
   setupLoopback();
   perf.init(app.getPath('userData'));
   perf.log('app.start', { version: require('../../package.json').version, displays: screen.getAllDisplays().length });

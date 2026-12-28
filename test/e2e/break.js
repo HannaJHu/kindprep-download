@@ -10,12 +10,14 @@ Q.start(async ({ win, js, until, say, sent }) => {
   await ask('What are your goals for the year?'); c(await got(/Claude says/), 'and it hears the next question');
   // Only a few words, then nothing: a clean answer from the backup
   ai.claude.text = 'I led the'; ai.claude.mode = 'stall'; await ask('What is your biggest strength at work?'); c(await got(/Groq says/, 9000), 'a cut-off answer: the backup writes a whole one'); const a = sent.filter((x) => x.ch === 'answer').map((x) => x.data); c(a.filter((x) => x.state === 'start').length === 2, 'the half sentence is cleared first');
+  ai.claude.text = 'I led a food drive that fed 60 families.'; await ask('What are you proud of so far?'); await wait(5500); c(/60 families/.test(answers()) && !/Groq says/.test(answers()), 'a whole short answer stays, even when the end signal is late');
   // An empty reply
   ai.claude.mode = 'ok'; ai.claude.text = ' '; await ask('How do you handle a busy day?'); c(await got(/Groq says/, 6000), 'an empty reply: the backup answers');
   // Two taps: the newer one wins, also while a backup is writing
   ai.claude.mode = 'error'; ai.groq.text = 'OLD ONE'; ai.groq.mode = 'hang'; await ask('Why did you leave your last job?'); await wait(1500); ai.claude.mode = 'ok'; ai.claude.text = 'Claude says the new one.'; ai.groq.mode = 'ok'; await ask('What do you do for fun on weekends?'); c(await got(/the new one/), 'a second tap while the backup is thinking'); await wait(1500); c(!/OLD ONE/.test(answers()), 'the old answer never mixes in');
   // Hands-free with Claude out of credit
   await js('api.saveSettings({ alwaysAnswer: true });true'); await wait(300); ai.claude.mode = 'error'; ai.groq.text = 'Groq says yes.'; sent.length = 0; await say('them', "Alright, let's start. Please walk me through your resume."); c(await got(/Groq says/, 9000), `hands-free: it still answers by itself when Claude is down`);
+  sent.length = 0; await say('them', 'Let me explain how our team works on projects.'); await wait(2800); c(!/"start"/.test(answers()), 'and a plain "let me explain" never replaces the answer being read');
   ai.claude.mode = 'ok'; ai.claude.text = 'Claude says hi.'; await js('api.saveSettings({ alwaysAnswer: false });true');
   // A saved file that is held by another program
   const f = path.join(Q.ud, 'settings.json'); const was = fs.readFileSync(f, 'utf8'); fs.mkdirSync(`${f}.tmp`); await js("api.saveSettings({ theme: 'dark' });true"); await wait(400); c((await js('api.getSettings()')).theme === 'dark', 'settings file held: the change is kept in memory'); c(fs.readFileSync(f, 'utf8') === was, 'and the file is not damaged');

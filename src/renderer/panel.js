@@ -919,6 +919,7 @@ api.onNudge((n) => {
 
 let sttWarned = false;
 api.onStatus((st) => {
+  if (st.saveStuck) warn('Your last change is not saved yet. Another program is holding the file. Kindprep keeps trying. Leave it open.');
   if (st.keyHeard) { $('trigNotes').textContent = `Your answer key works. Heard it at ${new Date(st.keyHeard).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}.${inCall ? '' : ' Start a call to get answers.'}`; if (!inCall) warn('Your answer key works. Start a call first to get answers.'); return; }
   if (st.triggers) $('trigNotes').textContent = st.triggers.length ? st.triggers.join('. ') : (st.hasHook ? 'Your shortcut keys work.' : '');
   if (st.model) { const was = MODEL.pct; MODEL.pct = st.model.stage === 'download' ? st.model.pct : 99; if (MODEL.busy && was !== MODEL.pct && page === 'home') refreshHome(); }

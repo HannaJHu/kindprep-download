@@ -135,7 +135,7 @@ function getHost() {
     host = null; const open = [...live.values()].filter((s) => !s.closed && !s.inProcess); live.clear();
     for (const s of open) {
       if (!s.ready) { s.fallback('the helper closed'); continue; }
-      if (++s.restarts > 5) { s.fallback('the helper keeps closing'); continue; }
+      if (++s.restarts > 5) { s.onStatus?.(s.speaker, 'error: The free speech engine keeps stopping. End the call and start again, or use Deepgram.'); continue; }
       s.onStatus?.(s.speaker, 'reconnecting'); live.set(s.id, s); // it stopped after working: start it again
       try { getHost().postMessage({ type: 'open', id: s.id, root: s.root, speaker: s.speaker }); } catch (e) { s.fallback(e.message); }
     }

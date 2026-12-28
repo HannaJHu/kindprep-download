@@ -34,10 +34,10 @@
       say('gMsgA', 'Checking your key...');
       const r = await api.testKeys(); const bad = added.filter(([, t]) => r[t] && !r[t].ok);
       const no = bad.filter(([, t]) => r[t].kind === 'rejected'); // a wrong key is taken out again, so it never counts as set up
-      for (const [n] of no) await api.removeKey(n);
+      let kept = false; for (const [n] of no) kept = (await api.removeKey(n, true)).kept || kept; // a key that worked before is put back
       if (no.length) await window.RM.refreshKeys();
-      if (hasAi() && !window.RM.KEYS.anthropic) await api.setAiPlan('cheapest'); // no Claude key: use the AI they do have
-      if (no.length) { say('gMsgA', `${NAMES[no[0][1]]} said no to that key. Copy it again and paste it here.`, 'warn-msg'); return false; }
+      if (added.length > no.length && hasAi() && !window.RM.KEYS.anthropic) await api.setAiPlan('cheapest'); // no Claude key: use the AI they do have
+      if (no.length) { say('gMsgA', `${NAMES[no[0][1]]} said no to that key. ${kept ? 'Your old key is still saved.' : 'Copy it again and paste it here.'}`, 'warn-msg'); return false; }
       if (bad.length) { const x = r[bad[0][1]]; say('gMsgA', x.kind === 'offline' ? "You look offline. Your key is saved. Click Next. The pretend call will show if it works." : `Your key is saved, but there is a problem. ${x.msg} You can still click Next.`, 'warn-msg'); return false; } // the next click goes on
       say('gMsgA', '✓ It works. Click Next.', 'ok-msg');
     }
@@ -60,7 +60,9 @@
     {
       id: 'hello', clip: 'how', title: 'Know what to say on any call', next: "Let's start",
       html: () => `<p class="lead">Someone asks a question. You press one button. Your own answer shows up on the screen.</p>
-        <p>Setup has a few small steps and takes 5 to 10 minutes. You can stop any time, and it remembers where you were.</p>`,
+        <p>Setup has a few small steps and takes 5 to 10 minutes. You can stop any time, and it remembers where you were.</p>
+        <p class="small">Used Kindprep before? <button id="gOld" class="linkbtn" type="button">Find my old work</button></p>`,
+      after: () => $('gOld').addEventListener('click', () => { dlg.close(); window.OldWork.open(); }),
     },
     {
       id: 'you', title: 'First, who are you?',
@@ -117,7 +119,7 @@
         const r = await saveKey('deepgram', 'gKeyD', 'gMsgD'); if (r === false) return false;
         if (r) {
           say('gMsgD', 'Checking your key...'); const t = await api.testKeys();
-          if (t.deepgram?.kind === 'rejected') { await api.removeKey('deepgram'); await window.RM.refreshKeys(); say('gMsgD', 'Deepgram said no to that key. Copy it again and paste it here.', 'warn-msg'); return false; }
+          if (t.deepgram?.kind === 'rejected') { const { kept } = await api.removeKey('deepgram', true); await window.RM.refreshKeys(); say('gMsgD', `Deepgram said no to that key. ${kept ? 'Your old key is still saved.' : 'Copy it again and paste it here.'}`, 'warn-msg'); return false; }
           await window.RM.save({ sttEngine: 'deepgram' });
           if (t.deepgram && !t.deepgram.ok) { say('gMsgD', 'You look offline. Your key is saved. You can click Next.', 'warn-msg'); return false; } say('gMsgD', '✓ It works. Click Next.', 'ok-msg');
         }
@@ -270,6 +272,7 @@
     const s = await api.getSettings();
     if (!s.privacySeen) await privacy();
     if (s.setupDone) return;
+    if (await window.OldWork.offer()) return; // a saved copy is on this computer: show that instead of a new setup
     // The app was closed while the free speech download was running: carry on with it.
     if (s.sttEngine === 'local' && !(await api.modelStatus()).ready) window.RM.getModel();
     try { if (localStorage.getItem('rmGuideClosed') === '1') return; } catch { /* ignore */ }

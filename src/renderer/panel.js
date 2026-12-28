@@ -269,8 +269,13 @@ function warn(msg, go = '', force = false) { // force: show it on Settings too (
   const setupShown = page === 'home' && go === 'settings' && $('setupCard') && !$('setupCard').hidden;
   $('warn').hidden = !warnMsg || onSettings || setupShown;
   $('warn').innerHTML = warnMsg ? `<span>${esc(warnMsg)}</span>${go && !force ? '<button class="ghost small" id="warnGo">Go to Settings</button>' : ''}` : '';
-  if (go && $('warnGo')) $('warnGo').addEventListener('click', () => showTab(go));
+  if (go && $('warnGo')) $('warnGo').addEventListener('click', () => { // open the right part of Settings
+    const m = warnMsg; showTab(go);
+    if (go === 'settings') { if (/can't hear|speech model|speech download|speech-to-text/i.test(m)) setSection('calls'); else if (/key/i.test(m)) setSection('keys'); }
+  });
 }
+// "I like helping" is a real word, not a filler (the same list as src/main/words.js).
+const LIKE_WORD = /\b(?:i|you|we|they|people|would|i'd|we'd|they'd|to|don't|really|also|feel|feels|look|looks|sound|sounds|seem|seems|things|something|anything) (?=like\b)/g;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------- settings ----------
@@ -498,8 +503,6 @@ $('setSearch').addEventListener('input', () => filterSettings($('setSearch').val
 $('setSearch').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('setSearch').value = ''; filterSettings(''); } });
 let savedSec = 'general'; try { savedSec = localStorage.getItem('rmSetSec') || 'general'; } catch { /* ignore */ }
 setSection(savedSec);
-// "Go to Settings" for a missing key opens the Keys section.
-$('warn').addEventListener('click', (e) => { if (e.target.id === 'warnGo') { if (/can't hear calls|speech model|speech download/i.test(warnMsg)) setSection('calls'); else if (/key/i.test(warnMsg)) setSection('keys'); } });
 $('readiness').addEventListener('click', (e) => { const b = e.target.closest('[data-go="settings"]'); if (b) setSection(b.dataset.sec || 'keys'); });
 $('keysLocal').addEventListener('click', () => setSection('calls'));
 // The Codex logo's color comes from a gradient with a fixed id. The same logo also sits in hidden menus,
@@ -636,7 +639,7 @@ $('callBtn').addEventListener('click', () => {
   if (inCall || starting) { stopCall(); return; }
   if (Capture.streams.length) { warn('Stop the sample recording first.'); return; }
   // Say what is missing before any questions, not after.
-  if (S && (S.sttEngine === 'deepgram' ? !KEYS.deepgram : !MODEL.ready)) { warn(MODEL.busy ? 'The speech download is still running. Try again in a few minutes.' : "Kindprep can't hear calls yet. Get the free speech-to-text in Settings, Calls and audio.", MODEL.busy ? '' : 'settings', true); if (!MODEL.busy) { showTab('settings'); setSection('calls', true); } return; }
+  if (S && (S.sttEngine === 'deepgram' ? !KEYS.deepgram : !MODEL.ready)) { if (!MODEL.busy) { showTab('settings'); setSection('calls', true); } warn(MODEL.busy ? 'The speech download is still running. Try again in a few minutes.' : "Kindprep can't hear calls yet. Get the free speech-to-text in Settings, Calls and audio.", MODEL.busy ? '' : 'settings', true); return; }
   Capture.open();
   // One question first: which interview is this? (Its answer holds for this call only.)
   // Sales calls have no interview, so there is nothing to ask.
@@ -1026,7 +1029,7 @@ function renderTranscript() {
     const secs = mine.map((t) => Math.round(t.split(/\s+/).length / 2.5));
     const fmt = (n) => (n >= 60 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : `${n} s`);
     const fill = (S && S.fillerWords) || []; const count = {};
-    for (const t of mine) for (const f of fill) { const n = (t.toLowerCase().match(new RegExp(`\\b${f.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g')) || []).length; if (n) count[f] = (count[f] || 0) + n; }
+    for (const t of mine) for (const f of fill) { const n = (t.toLowerCase().match(new RegExp(`\\b${f.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g')) || []).length - (f === 'like' ? (t.toLowerCase().match(LIKE_WORD) || []).length : 0); if (n > 0) count[f] = (count[f] || 0) + n; }
     const top = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w, n]) => `${w} ${n}`).join(', ');
     const long = secs.filter((x) => x > 120).length;
     $('callLengths').innerHTML = `<b>Your answers</b> · ${mine.length} ${mine.length === 1 ? 'answer' : 'answers'} · about ${fmt(Math.round(secs.reduce((a, b) => a + b, 0) / secs.length))} each · longest ${fmt(Math.max(...secs))}${long ? ` · <span class="warnword">${long} over 2 minutes</span>` : ''}${top ? ` · filler words ${esc(top)}` : ''}`;
@@ -1563,6 +1566,7 @@ function refreshHome() {
   const card = $('setupCard'); const main = card.parentElement;
   if (needed) { $('setupTitle').textContent = 'Start here'; if (main.firstElementChild !== card) main.insertBefore(card, main.firstElementChild); }
   else { $('setupTitle').textContent = 'Your setup'; if (main.lastElementChild !== card) main.appendChild(card); }
+  $('oldWorkRow').hidden = !needed || Boolean(S && String(S.factSheet || '').trim()); // an empty app: offer the old work first
   card.hidden = !needed && Boolean(S && S.setupHidden); // all set: you can hide it; opening the Setup guide brings it back
   $('setupHide').hidden = Boolean(needed);
   placeGuideButton(!needed);

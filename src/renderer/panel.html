@@ -107,6 +107,7 @@
 
         <div class="card" id="setupCard">
           <div class="cardhead"><h2 id="setupTitle" style="margin:0">Your setup</h2><span class="grow"></span><button id="setupHide" class="ghost small" hidden>Hide this</button></div>
+          <div id="oldWorkRow" class="step" hidden><span class="icon">↺</span><span class="grow"><b>Used Kindprep before?</b><span class="muted small">Get your interviews, answers and facts back from a saved copy.</span></span><button id="oldWorkHome" class="primary">Find my old work</button></div>
           <div id="readiness" class="steps"></div>
         </div>
       </div>
@@ -950,6 +951,10 @@
         <h3 class="setgtitle">Your data</h3>
         <div class="setgroup">
           <div class="setrow">
+            <div class="setinfo"><b>Get my old work back</b><span>New computer, or something is missing? Kindprep looks for a saved copy and shows you what is in it.</span></div>
+            <div class="setctl"><button id="oldWorkSet" class="ghost">Find my old work</button></div>
+          </div>
+          <div class="setrow">
             <div class="setinfo"><b>Delete all my data</b><span>Removes everything Kindprep saved on this laptop, keys too. Uninstalling the app does not remove it, so do this first.</span></div>
             <div class="setctl"><button id="wipeAll" class="ghost" data-hold="Hold to delete">Delete everything</button></div>
           </div>
@@ -1050,6 +1055,13 @@
 </dialog>
 <dialog id="careDlg" aria-labelledby="careH"><h2 id="careH">Please talk to someone</h2><p id="careText"></p><div class="row"><span class="grow"></span><button id="careClose" class="primary">Close</button></div></dialog>
 
+<dialog id="oldDlg" aria-labelledby="oldTitle">
+  <h2 id="oldTitle">Find my old work</h2>
+  <p id="oldMsg" role="status"></p>
+  <div id="oldList"></div>
+  <div class="row"><button id="oldPick" class="ghost" type="button">Choose a folder</button><span class="grow"></span><button id="oldClose" class="ghost" type="button">Close</button></div>
+</dialog>
+
 <dialog id="guide" class="guide" aria-label="Setup guide"><button id="gClose" class="guidex" title="Close the setup guide" aria-label="Close the setup guide">×</button><div id="guideBody"></div>
   <div class="foot"><button id="gBack" class="ghost">Back</button><span id="gStep" class="muted small"></span><span class="grow"></span><button id="gSkip" class="ghost">Skip for now</button><button id="gNext" class="primary">Next</button></div>
 </dialog>
@@ -1070,6 +1082,7 @@
 <script src="links.js"></script>
 <script src="clips.js"></script>
 <script src="tour.js"></script>
+<script src="oldwork.js"></script>
 <script src="guide.js"></script>
 <script src="interview.js"></script>
 <script src="vision.js"></script>

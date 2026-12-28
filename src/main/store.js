@@ -166,7 +166,8 @@ function getKey(name) {
   try { return safeStorage.decryptString(Buffer.from(k.enc, 'base64')); } catch { return ''; }
 }
 
-const hasKey = (name) => Boolean(readJSON(keysFile(), {})[name]);
+// A key copied from another computer can't be opened here (Windows locks it), so it counts as not set.
+const hasKey = (name) => Boolean(getKey(name));
 
 // The last 4 characters of a saved key, so you can match it with the key list on the website.
 function keyHint(name) {

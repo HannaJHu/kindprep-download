@@ -64,7 +64,7 @@ function friendlyError(e) {
   if (/404|not_found|no longer available|does not exist|model_not_found/i.test(m)) return `That ${who} model was retired or isn't open to you. Click "Test my keys" in Settings to switch to a current one.`;
   if (who === 'Gemini' && /429|RESOURCE_EXHAUSTED|exhausted/i.test(raw)) return /PerDay|per day/i.test(raw) ? 'Your free Gemini limit is used up for today. Add another AI key in Settings, or try again tomorrow.' : 'Your Gemini limit is used up for now (this is common on a free key). Wait a minute, or add another AI key in Settings.';
   if (/credit balance|insufficient_quota|exceeded your current quota|billing/i.test(m)) return `Out of ${who} credit, or billing is not set up.`;
-  if (/api.key|authentication|unauthori[sz]ed|permission|invalid.*key|401|403/i.test(m)) return `Your ${who} key was rejected. Use "Test my keys" in Settings.`;
+  if (/api.key|authentication|unauthori[sz]ed|permission|invalid.*key|401|403/i.test(m)) return `Your ${who} key was rejected. Paste it again in Settings, Keys.`;
   if (/overloaded|high demand|UNAVAILABLE|503|529|rate|429|RESOURCE_EXHAUSTED/i.test(m)) return `${who} is busy right now (not your key). It usually clears in a few minutes.`;
   if (/fetch failed|connection error|ENOTFOUND|ECONNRESET|network|timed? ?out/i.test(m)) return `No internet connection to ${who}.`;
   if (/empty answer/i.test(m)) return `${who} returned an empty answer. Try again, or pick another AI.`;

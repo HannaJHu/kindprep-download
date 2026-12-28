@@ -5,6 +5,7 @@ const { app, BrowserWindow, ipcMain, screen, session, desktopCapturer, dialog, s
 const os = require('os');
 const { userDataDir } = require('./migrate-user-data');
 const wipe = require('./wipe');
+const restore = require('./restore');
 // The installed app only ever talks to the real services: a computer-wide setting for another AI tool must not send her
 // keys and words to a different server.
 if (app.isPackaged) for (const k of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_BASE_URL', 'GEMINI_BASE_URL', 'GROQ_BASE_URL', 'DEEPGRAM_URL']) delete process.env[k];
@@ -1083,16 +1084,19 @@ function setupIPC() {
     both('settings', settings);
     return settings;
   });
+  const oldKeys = {}; // the key each new one replaced, in memory only, so a wrong paste can be undone
   ipcMain.handle('key:set', (_e, name, value) => {
     if (!['anthropic', 'deepgram', 'openai', 'gemini', 'groq'].includes(name)) return { ok: false };
     const key = String(value || '').replace(/\s+/g, '').replace(/^['"`]+|['"`]+$/g, '');
     const problem = store.keyProblem(name, key);
     if (problem) return { ok: false, error: problem }; // the old saved key stays
-    try { store.setKey(name, key); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; }
+    const old = store.getKey(name);
+    try { store.setKey(name, key); if (old !== key) oldKeys[name] = old; return { ok: true }; } catch (e) { return { ok: false, error: e.message }; }
   });
-  ipcMain.handle('key:remove', (_e, name) => {
+  ipcMain.handle('key:remove', (_e, name, undo) => { // undo: put back the key it replaced, if there was one
     if (!['anthropic', 'deepgram', 'openai', 'gemini', 'groq'].includes(name)) return { ok: false };
-    try { store.setKey(name, ''); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; }
+    const back = undo ? oldKeys[name] || '' : ''; delete oldKeys[name];
+    try { store.setKey(name, back); return { ok: true, kept: Boolean(back) }; } catch (e) { return { ok: false, error: e.message }; }
   });
   ipcMain.handle('key:status', () => Object.fromEntries(['anthropic', 'deepgram', 'openai', 'gemini', 'groq'].map((k) => [k, store.hasKey(k)])));
   ipcMain.handle('key:hints', () => Object.fromEntries(['anthropic', 'deepgram', 'openai', 'gemini', 'groq'].map((k) => [k, store.keyHint(k)])));
@@ -1950,6 +1954,29 @@ function setupIPC() {
     try { wipe.ask(app.getPath('userData')); } catch { return { ok: false, error: 'That did not work. Close Kindprep, open it and try again.' }; }
     app.relaunch(); app.exit(0); return { ok: true };
   });
+  // ---------- Find my old work ----------
+  const livePlace = () => app.getPath('userData');
+  const okToRestore = new Set(); // only folders this window was shown can be brought back
+  const keep = (l) => { for (const f of l) okToRestore.add(f.dir); return l; };
+  ipcMain.handle('restore:find', async (_e, ifEmpty) => {
+    if (ifEmpty && restore.used(await restore.look(livePlace()))) return [];
+    const p = (n) => { try { return app.getPath(n); } catch { return ''; } };
+    const w = restore.places({ documents: p('documents'), desktop: p('desktop'), downloads: p('downloads'), home: p('home'), appData: p('appData'), skipName: /^(?!.*beta)/i });
+    return keep(await restore.find(w.list, { live: livePlace() }));
+  });
+  ipcMain.handle('restore:pick', async () => {
+    const r = await dialog.showOpenDialog(panel, { title: 'Pick the folder with your old work', properties: ['openDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return { canceled: true };
+    return { found: keep(await restore.find([r.filePaths[0]], { live: livePlace(), deep: 4 })) };
+  });
+  ipcMain.handle('restore:use', (_e, dir) => {
+    if (call) return { ok: false, error: 'End your call first.' };
+    if (!okToRestore.has(dir)) return { ok: false, error: 'Pick the folder again.' };
+    if (!flushSaved()) return { ok: false, error: 'Kindprep is still saving. Wait a few seconds, then try again.' };
+    try { restore.ask(livePlace(), dir); } catch { return { ok: false, error: 'That did not work. Close Kindprep, open it and try again.' }; }
+    app.relaunch(); app.exit(0); return { ok: true };
+  });
+  ipcMain.handle('restore:result', () => restore.result(livePlace()));
   ipcMain.handle('spending:summary', () => spending.summary());
   // Call reports: every saved call, newest first, and one call in full.
   const callsDir = () => path.join(app.getPath('userData'), 'calls');
@@ -2337,6 +2364,7 @@ If the snippets don't answer the question, say so plainly and say what they do m
 // Its own app id and its own folder, so it never touches another Kindprep app on the same laptop.
 wipe.wipeIfAsked(app.getPath('appData')); // only after Delete all my data
 app.setPath('userData', userDataDir(app.getPath('appData')));
+restore.restoreIfAsked(app.getPath('userData')); // only after Find my old work, before any file is open
 
 if (process.platform === 'win32') app.setAppUserModelId('com.kindprep.beta');
 

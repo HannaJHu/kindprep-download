@@ -20,6 +20,7 @@ const DOWN = 'The free minutes are not working right now. Try again soon, or add
 const say = (status, message, type = 'kindprep') => Response.json({ type: 'error', error: { type, message } }, { status, headers: { 'cache-control': 'no-store' } });
 const json = (o) => Response.json(o, { headers: { 'cache-control': 'no-store' } });
 const hash = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const passOf = (request) => request.headers.get('x-api-key') || (request.headers.get('authorization') || '').replace(/^(Token|Bearer) /, '');
 const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 40);
 const LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // no I, L, O, U, 0 or 1, so a code is easy to read out loud
 const random = (n) => { let s = ''; while (s.length < n) for (const b of crypto.getRandomValues(new Uint8Array(n))) if (b < 240 && s.length < n) s += LETTERS[b % 30]; return s; };
@@ -215,6 +216,16 @@ async function listen(request, env, ctx, id, ledger, url) {
   return new Response(null, { status: 101, webSocket: near });
 }
 
+// ---------- one worker for each question and each line of sound ----------
+// A plain server on the free plan gets 10 ms of computer time, and a call of a few minutes needs more, so it could be cut off in the middle.
+// Here each new piece of sound gives it 30 seconds again. It saves nothing. The pass was checked for its shape before this, and the ledger checks the rest.
+export class Work extends DurableObject {
+  async fetch(request) {
+    const { env, ctx } = this; const url = new URL(request.url); const ledger = env.LEDGER.get(env.LEDGER.idFromName('one'));
+    try { const id = await hash(passOf(request)); return url.pathname === '/v1/listen' ? await listen(request, env, ctx, id, ledger, url) : await claude(request, env, ctx, id, ledger); } catch { return say(503, DOWN); }
+  }
+}
+
 // ---------- the owner's own page: make codes, see totals, turn it off ----------
 async function admin(request, env, ledger, path) {
   const key = (request.headers.get('authorization') || '').replace(/^Bearer /, ''); const e = new TextEncoder();
@@ -245,11 +256,10 @@ export default {
         const pass = `kpfree_${random(40)}`; const who = await hash(`${env.ADMIN_KEY}|${request.headers.get('cf-connecting-ip') || ''}`); // the address is scrambled, kept for about an hour, and only used to count guesses
         const r = await ledger.redeem(await hash(code), await hash(pass), who); return r.no ? say(r.no, r.why) : json({ pass, minutes: r.minutes, of: r.of });
       }
-      const pass = request.headers.get('x-api-key') || (request.headers.get('authorization') || '').replace(/^(Token|Bearer) /, '');
+      const pass = passOf(request);
       if (!/^kpfree_[A-Z0-9]{40}$/.test(pass)) return say(401, 'No code yet.');
       const id = await hash(pass);
-      if (path === '/v1/messages' && request.method === 'POST') return await claude(request, env, ctx, id, ledger);
-      if (path === '/v1/listen') return await listen(request, env, ctx, id, ledger, url);
+      if ((path === '/v1/messages' && request.method === 'POST') || path === '/v1/listen') return await env.WORK.get(env.WORK.newUniqueId()).fetch(request);
       if (path === '/v1/live' && request.method === 'POST') { const g = await ledger.ping(id); return g.no ? say(g.no, g.why) : json({ ok: true }); }
       if (path === '/v1/models' && request.method === 'GET') return json({ data: Object.keys(PRICE).map((m) => ({ type: 'model', id: m, display_name: m, created_at: '2026-01-01T00:00:00Z' })), has_more: false, first_id: null, last_id: null });
       if (path === '/v1/me' && request.method === 'GET') { const m = await ledger.me(id); return m ? json(m) : say(401, 'This code is no longer active.'); }

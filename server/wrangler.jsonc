@@ -6,7 +6,7 @@
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["enable_request_signal"],
   "observability": { "enabled": false }, // nothing is logged
-  "durable_objects": { "bindings": [{ "name": "LEDGER", "class_name": "Ledger" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ledger"] }],
+  "durable_objects": { "bindings": [{ "name": "LEDGER", "class_name": "Ledger" }, { "name": "WORK", "class_name": "Work" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ledger"] }, { "tag": "v2", "new_sqlite_classes": ["Work"] }],
   "vars": { "CAP_DAY": 5, "CAP_MONTH": 20 } // dollars, for everyone together
 }

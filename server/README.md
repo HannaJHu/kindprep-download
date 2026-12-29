@@ -13,7 +13,7 @@ This small server lets a tester use Kindprep with a code and no keys. It adds ou
 
 ## Turning it on
 
-1. Make a Cloudflare account with the Workers Paid plan.
+1. Make a Cloudflare account. The free plan is enough for a few testers, about 9 hours of calls a day. Each question and each line of sound runs in its own `Work` object, because a plain server on the free plan gets only 10 ms of computer time and would cut off a call.
 2. Make one new Claude key and one new Deepgram key only for this. Use prepaid credit and turn auto-refill off.
 3. In this folder, run `npx wrangler deploy`.
 4. Run `npx wrangler secret put ANTHROPIC_KEY`, then the same for `DEEPGRAM_KEY` and `ADMIN_KEY` (a random password of 24 letters or more).

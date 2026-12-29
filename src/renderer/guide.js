@@ -11,6 +11,7 @@
   const link = (url, text, cls = 'linkbtn') => `<button type="button" class="${cls}" data-go="${url}">${text}</button>`;
   const first = () => (window.RM.S?.userName || '').trim().split(/\s+/)[0];
   const hasAi = () => { const k = window.RM.KEYS || {}; return Boolean(k.anthropic || k.groq || k.gemini || k.openai); };
+  const codes = () => Boolean(window.RM.FREE?.on); const onFree = () => Boolean(window.RM.FREE?.have && !window.RM.FREE.done); // free minutes, from a code
   const canHear = () => (window.RM.S?.sttEngine === 'deepgram' ? Boolean(window.RM.KEYS?.deepgram) : Boolean(window.RM.MODEL.ready));
   const say = (id, text, cls = 'muted') => { const m = $(id); if (m) { m.textContent = text; m.className = cls; } };
   // Returns true when saved, false when it could not be saved, and null when the box was empty.
@@ -94,8 +95,12 @@
       run: async () => { await window.RM.save({ mode: dlg.querySelector('[name=gUse]:checked')?.value || 'interview-practice', userName: $('gName').value.trim(), field: $('gField').value.trim() }); return true; },
     },
     {
-      id: 'ai', clip: 'key', skip: 'Do this later', title: () => `${first() ? `${esc(first())}, let's` : "Let's"} get your free AI key`,
-      html: () => `<p class="lead">A key is like a password that lets Kindprep use an AI. You copy it once. Groq gives you one for free.</p>
+      id: 'ai', get clip() { return codes() ? '' : 'key'; }, art: () => '<div class="gprev"><span class="muted small">Your friend sent you something like this</span><p>ABCD-2345</p></div>', skip: 'Do this later', title: () => `${first() ? `${esc(first())}, let's` : "Let's"} ${codes() ? 'turn on your free minutes' : 'get your free AI key'}`,
+      html: () => (codes() ? `<p class="lead">Type the code your friend sent you. It gives you the best AI, with nothing else to sign up for.</p>
+        <label>Your code<input id="gCode" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="ABCD-2345"></label>
+        <p id="gMsgC" class="muted" role="status">${onFree() ? `✓ Your code is on.${window.RM.FREE.minutes === null ? '' : ` About ${window.RM.FREE.minutes} minutes left.`} Click Next.` : ''}</p>
+        <p class="muted small">What you say and write goes through Kindprep's server to Claude and Deepgram. Kindprep passes it on and doesn't save it.</p>
+        <details class="setfold"><summary>No code? Use your own key</summary>` : '') + `<p class="lead">A key is like a password that lets Kindprep use an AI. You copy it once. Groq gives you one for free.</p>
         <ol class="gsteps"><li>${link('https://console.groq.com/keys', 'Open Groq', 'primary')} and make a free account. You can use your Google account.</li><li>Click <b>Create API Key</b>. Name it Kindprep. Click <b>Copy</b>. Groq shows the key only once.</li><li>Come back here and paste it. It starts with <b>gsk_</b>.</li></ol>
         ${keyField('gKeyQ', 'Groq key', 'gsk_...')}
         <p class="muted small">Groq is a company that runs AI. It is not Grok from X. A ChatGPT or Claude plan is not a key. Not now? Click Do this later. You can still practice with a simple check.</p>
@@ -109,16 +114,21 @@
           <p><b>ChatGPT.</b> A ChatGPT plan is not an API key. You need credit under Billing. ${link('https://platform.openai.com/api-keys', 'Open OpenAI')}</p>
           ${keyField('gKeyO', 'OpenAI API key', 'sk-...')}
           <p class="muted small">Kindprep stops using paid AIs at $2 a day. You can change that in Settings. This is an estimate, so also check your bill on each company's site.</p>
-        </details>`,
+        </details>${codes() ? '</details>' : ''}`,
       after: () => { $('gKind').value = window.RM.S?.geminiKind || 'studio'; for (const id of ['gKeyQ', 'gKeyA', 'gKeyG', 'gKeyO']) onPaste(id, checkAiKeys); },
       run: async () => {
+        if ($('gCode')?.value.trim()) {
+          say('gMsgC', 'Checking your code...'); const r = await api.freeRedeem($('gCode').value);
+          if (!r.ok) { say('gMsgC', r.error, 'warn-msg'); $('gCode').focus(); return false; } await window.RM.refreshKeys();
+        }
         if (await checkAiKeys() === false) return false;
+        if (!hasAi() && codes()) { say('gMsgC', 'Type your code first, or click Do this later.', 'warn-msg'); $('gCode').focus(); return false; }
         if (!hasAi()) { say('gMsgA', 'Paste a key first, or click Do this later.', 'warn-msg'); $('gKeyQ').focus(); return false; }
         return true;
       },
     },
     {
-      id: 'hear', clip: 'hear', skip: 'Do this later', title: 'Let Kindprep hear you',
+      id: 'hear', skipIf: () => onFree() && canHear(), clip: 'hear', skip: 'Do this later', title: 'Let Kindprep hear you',
       html: () => `<p class="lead">The free one runs on this laptop, so the sound never leaves it. It is one 310 MB download.</p>
         <div class="row"><button id="gLocal" type="button" class="primary">Get the free one</button></div>
         <progress id="gBar" max="100" value="0" aria-label="Download" hidden></progress>
@@ -212,7 +222,7 @@
     },
     {
       id: 'done', skip: "I'll look around myself", title: () => `${left().length ? 'Almost there' : "You're all set"}${first() ? `, ${esc(first())}` : ''}`, next: 'Show me around',
-      art: () => { const S = window.RM.S || {}; const row = (ok, t, wait) => `<li class="${ok ? 'ok' : ''}">${ok ? '✓' : wait ? '…' : '○'} ${t}</li>`; return `<ul class="gcheck">${row(hasAi(), 'An AI key')}${row(canHear(), window.RM.MODEL.busy ? 'Hearing (still downloading)' : 'Hearing', window.RM.MODEL.busy)}${row((S.factSheet || '').trim().length >= 200, 'Facts about you')}</ul>`; },
+      art: () => { const S = window.RM.S || {}; const row = (ok, t, wait) => `<li class="${ok ? 'ok' : ''}">${ok ? '✓' : wait ? '…' : '○'} ${t}</li>`; return `<ul class="gcheck">${row(hasAi(), onFree() ? 'Free minutes' : 'An AI key')}${row(canHear(), window.RM.MODEL.busy ? 'Hearing (still downloading)' : 'Hearing', window.RM.MODEL.busy)}${row((S.factSheet || '').trim().length >= 200, 'Facts about you')}</ul>`; },
       html: () => `<p class="lead">${left().length ? `${left().length === 1 ? 'One thing is' : left().length === 2 ? 'Two things are' : 'Three things are'} left. Home shows you ${left().length === 1 ? 'what to do' : 'each one'}.` : 'Everything you need is ready.'}</p>
         <p>Next is a tour with ${use() === 'interview-practice' ? 4 : 3} quick stops. It takes under a minute.</p>
         <p class="muted small">Before a real call, tell everyone you use Kindprep and check that the rules allow it.</p>
@@ -264,7 +274,7 @@
       if (!ok) return; // for example a pasted key that didn't work: the reason shows on this step
     } else if (delta > 0 && s.skipRun) { await s.skipRun(); return; }
     if (step + delta >= STEPS.length) return;
-    step += delta; render();
+    step += delta; while (STEPS[step].skipIf?.()) step += delta; render(); // a step that is already done is passed over
   }
   $('gNext').addEventListener('click', () => go(1, true));
   $('gSkip').addEventListener('click', () => go(1, false));

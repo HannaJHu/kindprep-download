@@ -40,7 +40,7 @@ The setup guide has a link for each one. The free choices, Groq and the speech-t
 
 ## Your privacy
 
-Kindprep has no server and no accounts. Your calls and notes stay on your laptop, but the app sends sound and words to the AI companies you choose. The app also asks if we may see a few numbers about how you use it. Nothing is sent unless you say yes. Please read [the privacy page](PRIVACY.md) and [the beta terms](TERMS.md) first. You must be 18 or older.
+Kindprep has no accounts. If you use a free minutes code, your words and sound pass through our small server on the way to the AI, and it does not save them. Your calls and notes stay on your laptop, but the app sends sound and words to the AI companies you choose. The app also asks if we may see a few numbers about how you use it. Nothing is sent unless you say yes. Please read [the privacy page](PRIVACY.md) and [the beta terms](TERMS.md) first. You must be 18 or older.
 
 ![The data question, with Don't allow, Choose and Allow all](docs/img/data-choice.png)
 

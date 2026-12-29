@@ -12,7 +12,7 @@
 //             Not an API key and not in CATALOG: it is slow to start, so it is only used for interview prep.
 const Anthropic = require('@anthropic-ai/sdk');
 const codex = require('./codex');
-const spending = require('./spending');
+const spending = require('./spending'); const free = require('./free');
 
 // Prices in USD per million tokens [input, output]. Used for the cost estimates on screen.
 const PRICES = {
@@ -131,7 +131,7 @@ async function checkOk(res, who) {
 // ---------- Claude ----------
 let anthropic = null; let anthropicKey = '';
 function claudeClient(key) {
-  if (!anthropic || anthropicKey !== key) { anthropic = new Anthropic({ apiKey: key, maxRetries: 1 }); anthropicKey = key; }
+  if (!anthropic || anthropicKey !== key) { anthropic = new Anthropic({ apiKey: key, maxRetries: 1, ...free.claude(key) }); anthropicKey = key; }
   return anthropic;
 }
 function claudeSpeed(model) {
@@ -250,7 +250,8 @@ async function stream({ model, keys, geminiKind, system, user, maxTokens = 400, 
     onText(r.text); return r;
   }
   if (!key) throw new Error(`No ${CATALOG[p].name} key yet. Add it in Settings.`);
-  if (priceOf(model)[0] > 0) spending.check(); // today's limit
+  const onUs = p === 'claude' && free.isPass(key); // free minutes cost them nothing
+  if (priceOf(model)[0] > 0 && !onUs) spending.check(); // today's limit
   // Never wait forever: if no text arrives in time, stop and say the AI is busy.
   const ctrl = new AbortController();
   const stopAll = () => ctrl.abort();
@@ -262,7 +263,7 @@ async function stream({ model, keys, geminiKind, system, user, maxTokens = 400, 
   try {
     const r = p === 'claude' ? await streamClaude(args) : p === 'openai' ? await streamOpenAI(args)
       : p === 'gemini' ? await streamGemini({ ...args, kind: geminiKind }) : await streamGroq(args);
-    spending.record(p, r?.usd || 0); // the money tracker (Settings)
+    if (!onUs) spending.record(p, r?.usd || 0); // the money tracker (Settings)
     return r;
   } catch (e) {
     if (timedOut) throw new Error(`${name} error 503: no answer after ${Math.round(timeoutMs / 1000)} seconds (busy)`);
@@ -297,13 +298,14 @@ const isFree = (model) => ['gemini', 'groq', 'codex'].includes(providerOf(model)
 const READ_PROMPT = 'Copy all the text in this screenshot exactly, as plain text. Keep lists, headings and line breaks. If something is a table, keep one row per line. No comments, no summary, only the text.';
 // What a picture request cost, from the usage each service sends back.
 function paid(model, u = {}) {
+  if (providerOf(model) === 'claude' && free.isPass(anthropicKey)) return;
   const p = providerOf(model);
   const [i, o, c] = p === 'gemini' ? [u.promptTokenCount, (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0), u.cachedContentTokenCount]
     : p === 'openai' ? [u.input_tokens, u.output_tokens, u.input_tokens_details?.cached_tokens] : [u.input_tokens, u.output_tokens, 0];
   spending.record(p, cost(model, i || 0, o || 0, c || 0));
 }
 async function readImage({ keys, geminiKind = 'studio', bytes, mime = 'image/png' }) {
-  spending.check();
+  if (!free.isPass(keys.claude)) spending.check();
   const data = Buffer.from(bytes).toString('base64'); const errors = [];
   if (keys.claude) {
     try {
@@ -363,7 +365,7 @@ function imageOrder(model) {
   return { order: p ? [p, ...base.filter((x) => x !== p)] : base, first: p };
 }
 async function askImage({ keys, geminiKind = 'studio', geminiModels = [], bytes, mime = 'image/png', system, prompt, maxTokens = 1200, signal, fast = false, onText = null, model: want = '' }) {
-  spending.check();
+  if (!free.isPass(keys.claude)) spending.check();
   const data = Buffer.from(bytes).toString('base64'); const errors = [];
   const { order, first: wantP } = imageOrder(want); const own = (p) => (wantP === p ? want : '');
   for (const p of order) {

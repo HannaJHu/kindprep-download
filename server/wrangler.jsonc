@@ -1,0 +1,12 @@
+{
+  // Put online with: npx wrangler deploy. The three secrets are added with: npx wrangler secret put NAME
+  // ANTHROPIC_KEY and DEEPGRAM_KEY (keys made only for this, on accounts with prepaid credit and auto-refill OFF), and ADMIN_KEY (a long random password).
+  "name": "kindprep-free",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["enable_request_signal"],
+  "observability": { "enabled": false }, // nothing is logged
+  "durable_objects": { "bindings": [{ "name": "LEDGER", "class_name": "Ledger" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ledger"] }],
+  "vars": { "CAP_DAY": 5, "CAP_MONTH": 20 } // dollars, for everyone together
+}

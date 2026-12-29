@@ -8,7 +8,7 @@ const wipe = require('./wipe');
 const restore = require('./restore');
 const { Cloud } = require('./cloud');
 const share = require('./share');
-const collect = require('./collect'); const collectConfig = require('./collect-config.json');
+const free = require('./free'); const collect = require('./collect'); const collectConfig = require('./collect-config.json');
 // The installed app only ever talks to the real services: a computer-wide setting for another AI tool must not send her
 // keys and words to a different server.
 if (app.isPackaged) for (const k of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_BASE_URL', 'GEMINI_BASE_URL', 'GROQ_BASE_URL', 'DEEPGRAM_URL']) delete process.env[k];
@@ -195,11 +195,15 @@ function spend() {
   return ai - call.usdAtStart + dgMin * costPerMinute;
 }
 const liveSpeech = () => (!call || settings.sttEngine === 'local' ? 0 : ((call.streams.me?.seconds || 0) + (call.streams.them?.seconds || 0)) / 60 * costPerMinute);
-spending.setLimit({ cap: () => settings?.dailyCapUSD || 0, live: liveSpeech });
-const overCap = () => spending.over(); // the limit is for the whole day, not one call
+spending.setLimit({ cap: () => settings?.dailyCapUSD || 0, live: () => (onFree('deepgram') ? 0 : liveSpeech()) });
+const keyFor = (name) => store.getKey(name) || free.passFor(name); const hasKeyFor = (name) => Boolean(keyFor(name)); // their own key first, then free minutes (free.js)
+const onFree = (name) => free.isPass(keyFor(name));
+const overCap = () => spending.over() && !onFree('anthropic'); // the limit is for the whole day, not one call
 const aiDone = () => overCap() && !aiKeys().groq; // at the limit, free Groq can still answer
 
 // The main window starts the mic and their audio itself, at the same time as this (see panel.js), so nothing here waits for it.
+let freeEnded = 0; // when the last call or practice ended: the pass keeps working until its report is written
+const freeLeft = async () => { const s = await free.refresh(Boolean(call || voice) || Date.now() - freeEnded < (Number(process.env.KP_FREE_LINGER) || 3 * 60000)); send(panel, 'status', { free: s }); return s; };
 let sending = null; // numbers on their way out (collect.js)
 const stopNumbers = () => { sending?.abort(); sending = null; };
 function startCall() {
@@ -209,12 +213,12 @@ function startCall() {
   if (voice) return { ok: false, error: 'Stop the sample recording on the "My voice" tab first.' };
   const local = settings.sttEngine === 'local';
   if (local && !localstt.modelReady(modelsRoot())) return { ok: false, error: 'Download the free speech model in Settings first (one time, about 310 MB).' };
-  const dgKey = local ? '' : store.getKey('deepgram');
-  if (!local && !dgKey) return { ok: false, error: 'Add your Deepgram key in Settings, or switch speech-to-text to "On this laptop (free)".' };
+  const dgKey = local ? '' : keyFor('deepgram');
+  if (!local && !dgKey) return { ok: false, error: free.state().done ? 'Your free minutes are used up. Add your own Deepgram key in Settings, or switch speech-to-text to "On this laptop (free)".' : 'Add your Deepgram key in Settings, or switch speech-to-text to "On this laptop (free)".' };
 
   const counter = new WordCounter(settings.fillerWords);
   call = {
-    startedAt: Date.now(), counter, coachLog: [], lastNudge: 0, answering: null, usdAtStart: spending.summary().total,
+    startedAt: Date.now(), free: free.isPass(dgKey), counter, coachLog: [], lastNudge: 0, answering: null, usdAtStart: spending.summary().total,
     turns: new Turns(onTurn, { textEcho: settings.echoFilter !== false }), streams: {}, meSpeakingAt: 0, flushing: false,
     // "Which interview is this?" was answered when Start call was clicked: it holds for this call only (see beginCall).
     ivAtStart: '',
@@ -238,6 +242,10 @@ function startCall() {
   // How long each speech service takes to be ready (Deepgram connect, or the free model in its helper).
   const opened = {}; const engine = local ? 'local' : 'deepgram';
   const onStatus = (speaker, status) => {
+    // Free minutes gone in a very long call: carry on with the speech model on this laptop, if it is there.
+    if (call?.free && /free minutes are used up/.test(status) && localstt.modelReady(modelsRoot())) {
+      call.streams[speaker]?.close(); call.streams[speaker] = new localstt.LocalStream({ root: modelsRoot(), speaker, onSegment, onStatus }); return;
+    }
     if (opened[speaker] && /^connected/.test(status)) { perf.log('stt.ready', { speaker, engine, ms: Date.now() - opened[speaker] }); opened[speaker] = 0; }
     else if (/^error/.test(status)) perf.log('stt.error', { speaker, engine });
     send(panel, 'status', { stt: { speaker, status } });
@@ -260,12 +268,14 @@ function startCall() {
   // Answers without a fact sheet are generic. Say so up front.
   const warning = (settings.factSheet || '').trim().length < 200
     ? 'Your fact sheet is empty or very short, so answers will be generic. Fill it in on the "My facts" tab.' : '';
+  if (!call.free && onFree('anthropic')) { free.live(); const mine = call; const t = setInterval(() => { if (call !== mine) clearInterval(t); else free.live(); }, 60000); }
+  const f = free.state(); const low = f.have && !f.done && f.minutes !== null && f.minutes <= 10 && (call.free || onFree('anthropic')) ? `About ${f.minutes} free ${f.minutes === 1 ? 'minute is' : 'minutes are'} left. You can still finish a call of up to 45 minutes.` : '';
   ov?.startCall(); // the captions and the button appear for the call
   const keyNotes = []; triggers.setCallKeys(true, keyNotes); // Next match and Screen help keys, during calls only
   const keyWarn = keyNotes.length ? `A call key could not be set (${keyNotes[0]}). Use the buttons in Kindprep, or pick another key in Settings.` : '';
   sw.done({ engine });
   updateSign();
-  return { ok: true, warning: [warning, keyWarn].filter(Boolean).join(' ') };
+  return { ok: true, warning: [warning, keyWarn, low].filter(Boolean).join(' ') };
 }
 
 async function stopCall() {
@@ -281,7 +291,8 @@ async function stopCall() {
   ended.answering?.abort();
   ended.fuPrepCtrl?.abort(); ended.fuGen = (ended.fuGen || 0) + 1; ended.fuPrep = null; // ready-made follow-ups end with the call
   for (const s of Object.values(ended.streams)) s.close();
-  if (settings.sttEngine !== 'local') spending.record('deepgram', ((ended.streams.me?.seconds || 0) + (ended.streams.them?.seconds || 0)) / 60 * costPerMinute);
+  freeEnded = Date.now();
+  if (!ended.free && settings.sttEngine !== 'local') spending.record('deepgram', ((ended.streams.me?.seconds || 0) + (ended.streams.them?.seconds || 0)) / 60 * costPerMinute);
   // Words heard but not yet closed as a line (she tapped End right after speaking) still belong in the transcript.
   // Closed quietly: no hands-free answer or coaching for a call that is over.
   ended.turns.onTurn = () => {};
@@ -301,7 +312,7 @@ async function stopCall() {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file, JSON.stringify(record, null, 2));
   let text = '';
-  if (settings.coachReport && (store.hasKey('anthropic') || anyAi().models.length)) {
+  if (settings.coachReport && (hasKeyFor('anthropic') || anyAi().models.length)) {
     send(panel, 'report', { loading: true });
     try { text = await writeReport({ transcript, stats }); }
     catch (e) { text = `Could not make the report. ${claude.friendlyError(e)}`; }
@@ -325,7 +336,7 @@ async function preflight() {
       const ready = localstt.modelReady(modelsRoot());
       return item('speech', ready ? 'ok' : 'warn', 'Speech-to-text', ready ? 'The free speech model on this laptop is ready.' : 'The free speech model is not downloaded yet.', ready ? '' : 'Download it in Settings, Calls and audio.');
     }
-    const key = store.getKey('deepgram');
+    const key = keyFor('deepgram');
     if (!key) return item('speech', 'warn', 'Speech-to-text', 'No Deepgram key saved.', 'Add your Deepgram key in Settings, Keys.');
     const r = await probeDeepgram({ apiKey: key, keyterms: keyterms(), timeoutMs: 2600 });
     const fix = { key: 'Deepgram said no to your key. Paste it again in Settings, Keys.', credit: 'Your Deepgram credit is used up. Add credit, or switch to free speech-to-text in Settings.',
@@ -380,8 +391,8 @@ async function preflight() {
 // unless the backup AI is set to None.
 async function writeReport({ transcript, stats }) {
   const o = { settings: aiSettings(), transcript, stats }; const ai = anyAi();
-  if (!store.hasKey('anthropic')) return claude.report({ ...o, apiKey: '', ai });
-  try { return await claude.report({ ...o, apiKey: store.getKey('anthropic') }); }
+  if (!hasKeyFor('anthropic')) return claude.report({ ...o, apiKey: '', ai });
+  try { return await claude.report({ ...o, apiKey: keyFor('anthropic') }); }
   catch (e) { if (!settings.backupModel || !ai.models.length) throw e; return claude.report({ ...o, apiKey: '', ai }).catch(() => { throw e; }); }
 }
 // The AIs this person has a key for, best first, for jobs that normally use Claude.
@@ -478,9 +489,9 @@ async function onTurn(turn) {
     pushStats();
     if (!settings.alwaysAnswer || aiDone() || call.flushing) return;
     let q = isQuestion(turn.text);
-    if (q === 'maybe' && store.hasKey('anthropic')) {
+    if (q === 'maybe' && hasKeyFor('anthropic')) {
       // No reply in 2 seconds, or Claude has a problem: answer. Answering by mistake beats staying quiet,
-      let t; try { q = (await Promise.race([claude.isQuestionLLM({ apiKey: store.getKey('anthropic'), settings, text: turn.text }), new Promise((_r, no) => { t = setTimeout(() => no(new Error('slow')), 2000); })])) ? 'yes' : 'no'; } catch { q = /\b(walk|tell|talk|take|give|show) (me|us)\b|\bdescribe\b/i.test(turn.text) || !(call?.answering || Date.now() - shownAt < 20000) ? 'yes' : 'no'; } finally { clearTimeout(t); } // but never over an answer being read
+      let t; try { q = (await Promise.race([claude.isQuestionLLM({ apiKey: keyFor('anthropic'), settings, text: turn.text }), new Promise((_r, no) => { t = setTimeout(() => no(new Error('slow')), 2000); })])) ? 'yes' : 'no'; } catch { q = /\b(walk|tell|talk|take|give|show) (me|us)\b|\bdescribe\b/i.test(turn.text) || !(call?.answering || Date.now() - shownAt < 20000) ? 'yes' : 'no'; } finally { clearTimeout(t); } // but never over an answer being read
     } else if (q === 'maybe') q = 'yes'; // no Claude key to decide: answering by mistake beats staying quiet
     if (q === 'yes' && call) askAnswer('auto'); // the call may have ended while Claude was deciding
   }
@@ -552,7 +563,7 @@ async function refreshModels() {
 
 // All your AI keys, by provider.
 function aiKeys() {
-  return { claude: store.getKey('anthropic'), openai: store.getKey('openai'), gemini: store.getKey('gemini'), groq: store.getKey('groq'),
+  return { claude: keyFor('anthropic'), openai: keyFor('openai'), gemini: keyFor('gemini'), groq: keyFor('groq'),
     codex: codex.paused() ? null : codexFound() };
 }
 // Codex on this laptop (your ChatGPT plan). Looked up once, again when you press Check in Settings.
@@ -1040,7 +1051,7 @@ async function maybeCoach(turn) {
   if (!settings.coachLive && !settings.coachReport) return;
   const q = call.turns.lastThem();
   if (!q || turn.text.split(/\s+/).length < 12 || overCap()) return;
-  const apiKey = store.getKey('anthropic'); if (!apiKey) return;
+  const apiKey = keyFor('anthropic'); if (!apiKey) return;
   let r;
   try {
     const notes = await library.searchAsync(q.text, { limit: 3, maxChars: 2500 }, { timeoutMs: 400 });
@@ -1074,7 +1085,7 @@ function diagnostics() {
     `Windows ${process.platform === 'win32' ? process.getSystemVersion() : `n/a (${process.platform} ${os.release()})`} · Electron ${process.versions.electron} · ${os.cpus().length} CPU threads · ${Math.round(os.totalmem() / 1073741824)} GB RAM`,
     ...screen.getAllDisplays().map((d, i) => `Screen ${i + 1}: ${d.size.width}x${d.size.height} points, scaling ${Math.round(d.scaleFactor * 100)}%${d.id === screen.getPrimaryDisplay().id ? ' (main)' : ''}`),
     `Speech engine: ${settings.sttEngine === 'local' ? 'on this laptop' : 'Deepgram'} · free model downloaded: ${yn(localstt.modelReady(modelsRoot()))}`,
-    `Keys set: Deepgram ${yn(store.hasKey('deepgram'))}, Claude ${yn(store.hasKey('anthropic'))}, OpenAI ${yn(store.hasKey('openai'))}, Gemini ${yn(store.hasKey('gemini'))}, Groq ${yn(store.hasKey('groq'))}`,
+    `Keys set: Deepgram ${yn(hasKeyFor('deepgram'))}, Claude ${yn(hasKeyFor('anthropic'))}, OpenAI ${yn(hasKeyFor('openai'))}, Gemini ${yn(hasKeyFor('gemini'))}, Groq ${yn(hasKeyFor('groq'))}`,
     `Answer AIs: ${settings.fastModel} / ${settings.smartModel} · hands-free ${yn(settings.alwaysAnswer)} · hide from share ${yn(settings.hideFromShare)}`,
     `Right Ctrl ${yn(settings.triggerRightCtrl)} · mouse button ${settings.triggerMouseButton || 'off'} · key hook ${triggers.hookMode()}${triggers.hookError() ? ` (${triggers.hookError().slice(0, 80)})` : ''}`,
     `Library search: ${library.helper ? 'helper running' : library.helperBroken ? 'helper could not start' : 'helper not started'} · ready ${yn(library.ready)} · ${library.count} pieces`,
@@ -1114,7 +1125,7 @@ function setupIPC() {
     const back = undo ? oldKeys[name] || '' : ''; delete oldKeys[name];
     try { store.setKey(name, back); return { ok: true, kept: Boolean(back) }; } catch (e) { return { ok: false, error: e.message }; }
   });
-  ipcMain.handle('key:status', () => Object.fromEntries(['anthropic', 'deepgram', 'openai', 'gemini', 'groq'].map((k) => [k, store.hasKey(k)])));
+  ipcMain.handle('key:status', () => Object.fromEntries(['anthropic', 'deepgram', 'openai', 'gemini', 'groq'].map((k) => [k, hasKeyFor(k)])));
   ipcMain.handle('key:hints', () => Object.fromEntries(['anthropic', 'deepgram', 'openai', 'gemini', 'groq'].map((k) => [k, store.keyHint(k)])));
 
   // ---------- Test my keys: a tiny request to each service ----------
@@ -1140,8 +1151,9 @@ function setupIPC() {
       out[p] = { ok: false, msg: why, kind: /was rejected/.test(why) ? 'rejected' : /No internet/.test(why) ? 'offline' : 'other', detail: /is busy right now/.test(claude.friendlyError(last)) ? '' : String(last?.message || last).slice(0, 300) };
     };
     const dg = async () => {
-      const k = store.getKey('deepgram');
+      const k = keyFor('deepgram');
       if (!k) { out.deepgram = { ok: false, msg: 'No key saved.' }; return; }
+      if (free.isPass(k)) { const f = await free.refresh(true); out.deepgram = { ok: true, msg: `Works (free minutes, about ${f.minutes} left).` }; return; }
       try {
         const r = await fetch('https://api.deepgram.com/v1/projects', { headers: { Authorization: `Token ${k}` } });
         out.deepgram = r.ok ? { ok: true, msg: 'Works.' } : { ok: false, kind: r.status === 401 || r.status === 403 ? 'rejected' : 'other', msg: `Deepgram rejected the key (${r.status}).` };
@@ -1974,6 +1986,7 @@ function setupIPC() {
       message: 'Delete everything Kindprep saved on this laptop?', detail: 'Your interviews, answers, calls, facts, files, photos, settings and keys will be gone. This cannot be undone. Kindprep will restart.' + (cloud.signedIn ? '\n\nYour online copy in Google Drive stays. To delete it too, click Cancel, then use Delete my online copy first.' : '') });
     if (r.response !== 1) return { ok: false, canceled: true };
     await cloud.signOut().catch(() => {}); // the online copy stays: it is deleted with its own button
+    await free.remove().catch(() => {});
     try { wipe.ask(app.getPath('userData')); } catch { return { ok: false, error: 'That did not work. Close Kindprep, open it and try again.' }; }
     app.relaunch(); app.exit(0); return { ok: true };
   });
@@ -2336,7 +2349,7 @@ If the snippets don't answer the question, say so plainly and say what they do m
   ipcMain.handle('voice:start', () => {
     if (call) return { ok: false, error: 'End the call before recording a sample.' };
     if (voice) { voice.stream.close(); voice = null; } // a second click before the first finished
-    const dgKey = store.getKey('deepgram');
+    const dgKey = keyFor('deepgram');
     const useLocal = settings.sttEngine === 'local' || !dgKey; // follow your Settings choice
     if (useLocal && !localstt.modelReady(modelsRoot())) return { ok: false, error: dgKey ? 'Download the free speech model in Settings first, or switch speech-to-text to Deepgram.' : 'Kindprep can\'t hear you yet. Get the free speech-to-text in Settings, Calls and audio.' };
     const finals = []; let live = '';
@@ -2353,13 +2366,13 @@ If the snippets don't answer the question, say so plainly and say what they do m
     } };
     try {
       const stream = useLocal ? new localstt.LocalStream({ root: modelsRoot(), ...opts }) : new DeepgramStream({ apiKey: dgKey, keyterms: keyterms(), ...opts });
-      voice = { stream, paid: !useLocal, text: () => [...finals, live].join(' ').trim() };
+      voice = { stream, paid: !useLocal && !free.isPass(dgKey), text: () => [...finals, live].join(' ').trim() };
     } catch (e) { return { ok: false, error: `Speech-to-text could not start: ${e.message}` }; }
     return { ok: true };
   });
   ipcMain.handle('voice:stop', async () => {
     if (!voice) return { text: '' };
-    const v = voice; voice = null;
+    const v = voice; voice = null; freeEnded = Date.now(); setTimeout(freeLeft, 1500);
     if (v.paid) spending.record('deepgram', (v.stream.seconds || 0) / 60 * costPerMinute); // practice counts too
     v.stream.close(); // asks Deepgram to send its last words now
     await new Promise((r) => setTimeout(r, 900)); // let the last words arrive
@@ -2368,7 +2381,7 @@ If the snippets don't answer the question, say so plainly and say what they do m
 
   // ---------- My facts: draft a fact sheet from your library ----------
   ipcMain.handle('facts:draft', async () => {
-    const apiKey = store.getKey('anthropic'); const ai = apiKey ? null : anyAi();
+    const apiKey = keyFor('anthropic'); const ai = apiKey ? null : anyAi();
     if (!apiKey && !ai.models.length) return { ok: false, error: 'Add an AI key in Settings first. Groq is free to start.' };
     let budget = 300000; const sources = [];
     for (const d of library.docsForPack()) {
@@ -2439,6 +2452,15 @@ If the snippets don't answer the question, say so plainly and say what they do m
     const list = numbers();
     const t = share.text(list, said || {}); if (copy === true) clipboard.writeText(t); return t;
   });
+  // ---------- free minutes ----------
+  ipcMain.handle('free:state', (_e, look) => (look ? freeLeft() : free.state()));
+  ipcMain.handle('free:redeem', async (_e, code) => {
+    const r = await free.redeem(code); if (!r.ok) return r;
+    // The best answers, and hearing that works right away. Someone who already has the laptop speech model or their own key keeps it.
+    const patch = {}; if (!store.hasKey('anthropic')) Object.assign(patch, { aiPlan: 'best', smartModel: 'claude-sonnet-5-5', fastModel: 'claude-haiku-5-5' }); if (!localstt.modelReady(modelsRoot())) patch.sttEngine = 'deepgram';
+    settings = store.saveSettings(patch); both('settings', settings); refreshModels().catch(() => {}); return r;
+  });
+  ipcMain.handle('free:remove', async () => { if (call || voice) return { ok: false, error: 'End the call first.' }; await free.remove(); return { ok: true }; });
   ipcMain.handle('diag:copy', () => { const text = diagnostics(); clipboard.writeText(text); return text; });
 }
 
@@ -2502,9 +2524,10 @@ app.whenReady().then(() => {
   updater.startUpdater((state) => send(panel, 'status', { update: state }), { busy: () => Boolean(call), early: () => settings.earlyVersions }); setupIPC(); createWindows(); setupTriggers();
   // The library search lives in its own helper process: it loads the saved index (or builds it once) off the main process.
   library.startHelper({ log: perf.log, fork: () => require('electron').utilityProcess.fork(helperScript('library-host.js'), [], { serviceName: 'Kindprep library' }) });
+  setTimeout(freeLeft, 1500); setInterval(() => { if (free.state().have && !free.state().done) freeLeft(); }, 5 * 60000).unref?.();
   setTimeout(() => refreshModels().catch(() => {}), 3000); // check which models your keys can use
   // Free speech-to-text: load the model in its helper process soon after start, so Start call and Record are instant.
-  setTimeout(() => { if (settings.sttEngine === 'local' || !store.hasKey('deepgram')) warmLocal(); }, 1500);
+  setTimeout(() => { if (settings.sttEngine === 'local' || !hasKeyFor('deepgram')) warmLocal(); }, 1500);
   setTimeout(() => cacheScreens(), 2000); // so their audio starts at once when a call starts
   setTimeout(() => perf.log('keys.hook', { mode: triggers.hookMode(), rightCtrl: Boolean(settings.triggerRightCtrl), mouse: Boolean(settings.triggerMouseButton) }), 4000);
   if (settings.useCodex) codex.status(codexFound()).catch(() => {}); // skips Codex in prep if it isn't signed in

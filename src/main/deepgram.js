@@ -1,6 +1,7 @@
 // One Deepgram streaming socket per speaker ("me" = mic, "them" = system audio).
 // Two mono sockets cost the same as one 2-channel socket (Deepgram bills per channel).
 const WebSocket = require('ws');
+const free = require('./free');
 
 const PARAMS = new URLSearchParams({
   model: 'nova-3', language: 'en-US', encoding: 'linear16', sample_rate: '16000', channels: '1',
@@ -41,7 +42,7 @@ class SilenceGate {
 
 const PING_MS = Number(process.env.KP_PING_MS) || 5000;
 class DeepgramStream {
-  constructor({ apiKey, speaker, onSegment, onStatus, keyterms = [], skipSilence = true, url = process.env.DEEPGRAM_URL || 'wss://api.deepgram.com/v1/listen' }) {
+  constructor({ apiKey, speaker, onSegment, onStatus, keyterms = [], skipSilence = true, url = free.listen(apiKey) || process.env.DEEPGRAM_URL || 'wss://api.deepgram.com/v1/listen' }) {
     Object.assign(this, { apiKey, speaker, onSegment, onStatus, url });
     this.gate = skipSilence ? new SilenceGate() : null;
     this.keyterms = cleanKeyterms(keyterms);
@@ -64,6 +65,7 @@ class DeepgramStream {
       const code = res.statusCode;
       ws.terminate();
       if (this.closed) return;
+      if (free.isPass(this.apiKey) && (code === 401 || code === 402)) { this.fatal = true; this.onStatus?.(this.speaker, 'error: Your free minutes are used up. Add your own key in Settings, Keys.'); return; }
       if (code === 401 || code === 403) { this.fatal = true; this.onStatus?.(this.speaker, 'error: Deepgram rejected the key. Check it in Settings.'); return; }
       if (code === 400 && this.keyterms.length) {
         // Usually a special word it couldn't use. Try again without the special words.
@@ -145,7 +147,7 @@ class DeepgramStream {
 
 // Check my setup: can Deepgram be reached with this key? Opens one socket with the call's settings, sends no audio
 // (so nothing is billed), and closes it at once. Resolves { ok, ms, code, why } and never throws.
-function probe({ apiKey, keyterms = [], url = process.env.DEEPGRAM_URL || 'wss://api.deepgram.com/v1/listen', timeoutMs = 2500 } = {}) {
+function probe({ apiKey, keyterms = [], url = free.listen(apiKey) || process.env.DEEPGRAM_URL || 'wss://api.deepgram.com/v1/listen', timeoutMs = 2500 } = {}) {
   const t0 = Date.now();
   return new Promise((resolve) => {
     let done = false; let ws = null;

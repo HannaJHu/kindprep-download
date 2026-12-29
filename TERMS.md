@@ -9,7 +9,7 @@ These are the rules for using Kindprep Beta. Please read them. If you do not agr
 3. **You must be 18 or older.**
 4. **Ask everyone on a call first.** Only use Kindprep on a call if every person says yes. In some places this is the law.
 5. **Follow the rules.** Many employers, schools and tests do not allow live AI help. You are responsible for checking. If you are not sure, only practice.
-6. **Your keys and costs are yours.** You use your own accounts with the AI companies. They may charge you, and their rules apply too.
+6. **Your keys and costs are yours.** You use your own accounts with the AI companies. They may charge you, and their rules apply too. If you use a free minutes code, we pay. The minutes have a limit, they can end at any time, and you may not sell or share your code in public.
 7. **Your work is yours.** We do not own your answers, calls or files. Keep your own copy of anything important.
 8. **Letting us see how you use the app, and getting emails, are optional.** The app works the same if you say no. You can change your mind at any time. The [privacy page](PRIVACY.md) says what is collected.
 9. **No warranty.** Kindprep comes as it is, with no promises. As far as the law allows, the makers are not responsible for losses from using it, such as a lost job offer or lost work. Some places do not allow this limit, so it may not apply to you.

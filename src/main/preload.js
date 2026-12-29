@@ -8,6 +8,9 @@ contextBridge.exposeInMainWorld('rm', {
   saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
   setKey: (name, value) => ipcRenderer.invoke('key:set', name, value),
   removeKey: (name, undo = false) => ipcRenderer.invoke('key:remove', name, undo), // 1.0.17
+  freeState: (look) => ipcRenderer.invoke('free:state', look), // free minutes
+  freeRedeem: (code) => ipcRenderer.invoke('free:redeem', code),
+  freeRemove: () => ipcRenderer.invoke('free:remove'),
   keyStatus: () => ipcRenderer.invoke('key:status'),
   keyHints: () => ipcRenderer.invoke('key:hints'),
   startCall: () => ipcRenderer.invoke('call:start'),

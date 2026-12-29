@@ -8,6 +8,7 @@
 //   Every number in the answer is checked against your sources. Unknown numbers are flagged "check".
 const Anthropic = require('@anthropic-ai/sdk');
 const providers = require('./providers');
+const free = require('./free');
 const { promptLine } = require('./mywords');
 const swaps = require('./swaps');
 const asks = require('./asks');
@@ -23,13 +24,13 @@ const usage = { usd: 0, calls: 0 };
 
 function getClient(apiKey) {
   if (!apiKey) throw new Error('Add your Claude API key in Settings first.');
-  require('./spending').check();
-  if (!client || clientKey !== apiKey) { client = new Anthropic({ apiKey, maxRetries: 1 }); clientKey = apiKey; }
+  if (!free.isPass(apiKey)) require('./spending').check();
+  if (!client || clientKey !== apiKey) { client = new Anthropic({ apiKey, maxRetries: 1, ...free.claude(apiKey) }); clientKey = apiKey; }
   return client;
 }
 
 function track(model, u) {
-  if (!u) return;
+  if (!u || free.isPass(clientKey)) return; // free minutes cost them nothing
   const [i, o, c] = PRICES[model] || PRICES['claude-sonnet-5-5'];
   const cacheWrite = (u.cache_creation_input_tokens || 0) * i * 1.25;
   const usd = ((u.input_tokens || 0) * i + (u.output_tokens || 0) * o + (u.cache_read_input_tokens || 0) * c + cacheWrite) / 1e6;
@@ -55,6 +56,7 @@ const text = (msg) => msg.content.filter((b) => b.type === 'text').map((b) => b.
 function friendlyError(e) {
   let m = String(e?.message || e);
   if (e?.plain) return m; // already written for the user
+  if (free.plain(m)) return free.plain(m); // from our own server, already in plain words
   const raw = m; // before the JSON is trimmed, so a Gemini 429 is still seen as one
   // Errors often hold JSON like {"error":{"message":"..."}}. Keep just the message.
   const inner = m.match(/"message"\s*:\s*"((?:[^"\\]|\\.)*)"/);

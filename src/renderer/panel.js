@@ -239,6 +239,7 @@ function showTab(name) {
   const navOn = document.querySelector(`#sidenav button[data-tab="${name}"]:not([hidden])`) ? name : (pg.nav || pg.group || name); // its own sidebar button if it has one
   document.querySelectorAll('#sidenav button[data-tab]').forEach((x) => { const on = x.dataset.tab === navOn; x.classList.toggle('on', on); if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.id === `tab-${sec}`));
+  if (name === 'settings' && FREE.have) api.freeState(true);
   if (name === 'settings' && window.showSpending) { window.showSpending(); showPlans(); } // fresh numbers each time
   // The call controls in the top bar show on Home, Live call and Call reports (and on every page during a call).
   document.body.dataset.group = name === 'home' ? 'home' : ['live', 'report'].includes(name) ? 'live' : name;
@@ -546,25 +547,40 @@ for (const id of ['triggerAccelerator', 'panicAccelerator', 'expandAccelerator',
 }
 
 // ---------- keys ----------
-let KEYS = {};
+let KEYS = {}; let FREE = { on: false };
 let keysLoaded = false;
 async function refreshKeys() {
   const k = await api.keyStatus(); KEYS = k;
   keysLoaded = true;
+  FREE = await api.freeState(); showFree();
   const h = await api.keyHints();
-  const tag = (name, need) => (k[name] ? `(saved: ${h[name]})` : need ? '(or use the free one)' : '(optional)');
+  const tag = (name, need) => (k[name] && !h[name] ? '(using free minutes)' : k[name] ? `(saved: ${h[name]})` : need ? '(or use the free one)' : '(optional)');
   const anyKey = Boolean(k.anthropic || k.gemini || k.openai || k.groq);
   $('kA').textContent = tag('anthropic'); $('kD').textContent = tag('deepgram', S ? S.sttEngine === 'deepgram' : true);
   $('kG').textContent = tag('gemini'); $('kO').textContent = tag('openai'); $('kQ').textContent = k.groq || anyKey ? tag('groq') : '(free, start here)';
-  document.querySelectorAll('[data-keydel]').forEach((b) => { b.hidden = !k[b.dataset.keydel]; });
+  document.querySelectorAll('[data-keydel]').forEach((b) => { b.hidden = !h[b.dataset.keydel]; });
   if (S && Object.keys(CATALOG).length) renderArenaPicks();
   refreshHome();
   const deaf = S && !canHear() && (S.sttEngine === 'deepgram' || MODEL.known);
-  [warnSetup, warnSetupGo] = !anyKey ? ['Kindprep needs a free AI key first. It takes about 2 minutes.', 'aikey']
+  [warnSetup, warnSetupGo] = !anyKey && FREE.done ? ['Your free minutes are used up. Everything you made is still here. Get your own free key to keep going.', 'aikey'] : !anyKey && FREE.on ? ['Type your free code, or add an AI key, so Kindprep can answer.', 'aikey'] : !anyKey ? ['Kindprep needs a free AI key first. It takes about 2 minutes.', 'aikey']
     : deaf && MODEL.busy ? ['Getting ready to hear you. Keep Kindprep open until the speech download ends.', '']
       : deaf ? ["Kindprep can't hear you yet. Get the free download. It is 310 MB, one time.", 'download'] : ['', ''];
   warn(warnSetup, warnSetupGo);
 }
+// Free minutes (Settings, Keys). Hidden until this version has them.
+function showFree() {
+  const f = FREE; $('freeBox').hidden = !f.on; if (!f.on) return; const using = f.have && !f.done;
+  if (using) $('keysLead').textContent = 'Your free minutes are on, so you need no keys right now. When they run out, you can add your own here.'; else $('keysLead').textContent = 'Type a free code, or add one AI key. Groq is free to start. Claude writes the best answers. Keys stay locked on this laptop, and you pay each company yourself.';
+  $('freeCtl').hidden = using; $('freeStop').hidden = !f.have;
+  $('freeNote').textContent = using ? (f.minutes === null ? 'Your code is on.' : `About ${f.minutes} of ${f.of} minutes left. A live call uses them fastest. Practice uses less.`) : f.done ? 'Your free minutes are used up. Type a new code, or add your own key below.' : "Got a code from a friend? Type it here. You don't need any keys.";
+}
+$('freeUse').addEventListener('click', async () => {
+  const b = $('freeUse'); if (!$('freeCode').value.trim()) { $('freeCode').focus(); return; } b.disabled = true; $('freeMsg').textContent = 'Checking your code...';
+  const r = await api.freeRedeem($('freeCode').value); b.disabled = false; $('freeMsg').textContent = r.ok ? `✓ It works. You have about ${r.minutes} minutes.` : r.error; $('freeMsg').className = `small setgrow ${r.ok ? 'ok-msg' : 'warn-msg'}`;
+  if (r.ok) { $('freeCode').value = ''; await refreshKeys(); showPlans(); }
+});
+$('freeCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('freeUse').click(); } });
+$('freeStop').addEventListener('click', async () => { const r = await api.freeRemove(); if (!r.ok) { warn(r.error); return; } $('freeMsg').textContent = 'Removed.'; await refreshKeys(); });
 // Save keys: on when a key box has something in it. The boxes empty after saving (keys are never shown again).
 document.querySelectorAll('[data-keydel]').forEach((b) => b.addEventListener('click', async (e) => {
   e.preventDefault(); const r = await api.removeKey(b.dataset.keydel); await refreshKeys(); if (!r.ok) warn(r.error || 'That key could not be removed.');
@@ -941,6 +957,7 @@ api.onStatus((st) => {
   if (st.model) { const was = MODEL.pct; MODEL.pct = st.model.stage === 'download' ? st.model.pct : 99; if (MODEL.busy && was !== MODEL.pct) { if (page === 'home') refreshHome(); if (hearNote()) $('ivLive').textContent = `Getting ready to hear you, ${MODEL.pct || 0}%. Keep Kindprep open.`; } }
   if (st.model) $('modelState').textContent = st.model.stage === 'download' ? `Downloading ${st.model.pct}%` : st.model.stage === 'unpack' ? 'Unpacking...' : 'Checking...';
   if (st.catalog) buildModelMenus(st.catalog);
+  if (st.free) { const was = `${FREE.have}${FREE.done}`; FREE = st.free; showFree(); if (was !== `${FREE.have}${FREE.done}`) refreshKeys(); }
   if (st.modelChanges && st.modelChanges.length) warn(`Some AI models were retired, so Kindprep switched to current ones: ${st.modelChanges.join(', ')}.`);
   if (st.update) showUpdate(st.update);
   if (st.care && !$('careDlg').open) { $('careText').textContent = st.care; $('careDlg').showModal(); }
@@ -1571,7 +1588,7 @@ function readiness() {
   const status = NavStatus.readiness(S, KEYS, CATALOG, keysLoaded, MODEL.ready);
   if (!status) return [];
   return [
-    { ok: status.ai, title: 'AI key', text: status.ai ? 'The AI that writes your answers is ready.' : 'Free, and it takes about 2 minutes. We show you each step.', tab: 'settings', guide: 'ai' },
+    { ok: status.ai, title: 'AI key', text: status.ai ? 'The AI that writes your answers is ready.' : FREE.done ? 'Your free minutes are used up. Type a new code, or get your own free key.' : FREE.on ? 'Type your free code, or get a free key. We show you how.' : 'Free, and it takes about 2 minutes. We show you each step.', tab: 'settings', guide: 'ai' },
     { ok: status.speech, title: 'Hearing', text: S.sttEngine !== 'deepgram' ? (MODEL.ready ? 'Free speech-to-text on this laptop.' : MODEL.busy ? `Downloading the free one, ${MODEL.pct || 0}%. Keep Kindprep open.` : MODEL.failed ? 'The download stopped. Check your internet, then try again.' : 'Download the free one, one time, 310 MB.') : status.speech ? 'Deepgram hears the call.' : 'Use the free one on this laptop, or add a Deepgram key.', tab: 'settings', sec: 'calls', busy: S.sttEngine === 'local' && MODEL.busy, model: S.sttEngine === 'local' },
     { ok: status.facts, title: 'Facts about you', text: 'Your school, jobs and results. The most important step.', tab: 'facts' },
     { ok: PRACTICED > 0 || Object.keys(S.arenaWins || {}).length > 0, title: 'Practice one question', text: 'Answer a question out loud and get one thing to fix.', tab: 'practice', optional: true, plain: true },
@@ -1685,7 +1702,7 @@ api.onArena((a) => {
 });
 
 // Shared with the setup guide (guide.js).
-window.RM = { esc, getModel, get MODEL() { return MODEL; }, save, showTab, showCatalog, refreshKeys, refreshHome, warn, get S() { return S; }, get KEYS() { return KEYS; } };
+window.RM = { esc, getModel, get MODEL() { return MODEL; }, save, showTab, showCatalog, refreshKeys, refreshHome, warn, get S() { return S; }, get KEYS() { return KEYS; }, get FREE() { return FREE; } };
 
 // ---------- test my keys ----------
 $('testKeys').addEventListener('click', async () => {

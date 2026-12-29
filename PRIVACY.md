@@ -6,7 +6,8 @@ Kindprep is a free test version for Windows. This page says what happens to your
 
 ## The short version
 
-- Kindprep has no server and no accounts. The maker of Kindprep does not get your calls, notes or keys.
+- Kindprep has no accounts. The maker of Kindprep does not get your calls, notes or keys.
+- If you use a **free minutes code**, your words and sound pass through Kindprep's small server on the way to the AI. It does not save them. If you use your own keys, nothing passes through it.
 - If you say yes, a few numbers about how you use the app go to its makers. This is off until you turn it on.
 - Kindprep sends information to other companies so it can work. You use your own keys with them.
 - If you pick the free hearing, sound stays on your laptop. If you pick Deepgram, the sound of **both sides** of a call goes to Deepgram.
@@ -60,6 +61,16 @@ They can get this.
 
 **Free Gemini keys.** Google may use what you send with a free key, and people may read it. Do not use a free Gemini key for real calls, your resume or private things.
 
+### Free minutes, only if you type a code
+
+Some versions let you type a code that a friend gave you. Then you need no keys. Older versions do not have this.
+
+- **How it works.** What you say, write and show goes to Kindprep's small server. It adds our keys and passes everything straight on to **Anthropic** (Claude) and **Deepgram**. The answers come back the same way.
+- **What the server keeps.** A scrambled copy of your pass, when you typed the code, how many minutes it had, how much is used, and when you were last on a call. It never saves or logs your words, sound or pictures. It does not know your name or email.
+- **Wrong codes.** To stop guessing, it counts tries from each internet address for about an hour. The address is scrambled first.
+- **Cloudflare** runs the server for us, so it handles your internet address and the data on its way through. Anthropic and Deepgram get the data under our accounts, and their own rules say how long they keep it.
+- **To stop**, open Settings, then Keys, and hold **Remove free minutes**. That deletes what the server keeps about your pass. Delete everything does this too, if you are online.
+
 ### GitHub sends updates
 
 Kindprep asks GitHub for new versions when it opens and every six hours. The free speech-to-text download also comes from GitHub. GitHub can see your internet address. Your calls and notes are not sent there.
@@ -74,7 +85,7 @@ You can sign in with Google to keep a copy of your work online. This is off unti
 
 - **What is saved.** Your interviews, answers, facts, resume, voice samples (as text), files, pictures, page photos, settings, Claude chats you brought in, and your calls and reports. Calls hold the words of **everyone** on the call.
 - **What is not saved.** Your AI keys, your Google sign-in, and the speech model.
-- **Where it goes.** Into a hidden folder in your own Google Drive that only Kindprep can open. It uses your Drive space. The maker of Kindprep has no server and cannot see it. Kindprep cannot see your other Drive files.
+- **Where it goes.** Into a hidden folder in your own Google Drive that only Kindprep can open. It uses your Drive space. The maker of Kindprep cannot see it. Kindprep cannot see your other Drive files.
 - **Is it locked?** Google encrypts it on its computers. Kindprep does not add its own lock, so Google's privacy rules apply.
 - **When it saves.** About a minute after Kindprep opens, then every ten minutes if something changed. Never during a call. It keeps up to ten copies for each computer.
 - **How to stop.** Click Sign out in Settings, Help. The online copy stays until you delete it.

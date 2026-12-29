@@ -626,8 +626,15 @@
 
       <section class="setsec" data-sec="keys" aria-label="Keys">
         <h2 class="sethead">Keys</h2>
-        <p class="setlead">You need one AI key. Groq is free to start. Claude writes the best answers. Keys stay locked on this laptop, and you pay each company yourself.</p>
+        <p class="setlead" id="keysLead">You need one AI key. Groq is free to start. Claude writes the best answers. Keys stay locked on this laptop, and you pay each company yourself.</p>
         <p class="muted small">To hear calls, add a Deepgram key or <button type="button" id="keysLocal" class="linkbtn small">use the free one on this laptop</button>. Questions about pictures need Claude, Gemini or ChatGPT.</p>
+        <div class="setgroup" id="freeBox" hidden>
+          <div class="setrow">
+            <span class="setinfo"><b>Free minutes</b><span id="freeNote">Got a code from a friend? Type it here. You don't need any keys.</span><button type="button" class="linkbtn small keydel" id="freeStop" data-hold="Hold to remove" hidden>Remove free minutes</button></span>
+            <span class="setctl wide" id="freeCtl"><input id="freeCode" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="ABCD-2345" aria-label="Your code"><button type="button" id="freeUse" class="ghost">Use code</button></span>
+          </div>
+          <div class="setrow setfoot"><p id="freeMsg" class="small setgrow" role="status">What you say and write goes through Kindprep's server to Claude and Deepgram. Kindprep passes it on and doesn't save it.</p></div>
+        </div>
         <p class="small">New to keys? <button type="button" id="keysGuide" class="linkbtn small">Show me how, step by step</button></p>
         <div class="setgroup">
           <label class="setrow">

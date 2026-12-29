@@ -382,6 +382,7 @@
   <section id="tab-live" class="tab">
     <div class="card callsetup bankcard" id="callSetup">
       <button type="button" id="liveIvChip" class="ivchip" aria-expanded="false" title="Change which interview this call is"></button>
+      <div class="callkindrow" id="liveModeRow"><h2>What kind of call is it?</h2><div class="seg modeseg" id="liveModeSeg" role="group" aria-label="Call type"><button type="button" data-mode="interview-practice">Interview</button><button type="button" data-mode="sales">Sales</button><button type="button" data-mode="everyday">Everyday</button></div><p id="liveModeNote" class="muted small"></p></div>
       <div class="callsetuphead"><h2>Which interview is this call?</h2><span id="liveCallDot" class="livetag" hidden><i class="livedot"></i>Live now</span></div>
       <div class="row bankrow">
         <select id="liveIv" aria-label="Which interview this call is for"></select>
@@ -617,8 +618,8 @@
         <div class="setgroup">
           <div class="setrow">
             <div class="setinfo"><b>Call type</b><p id="modeNote" class="muted small"></p></div>
-            <div class="setctl"><div class="seg modeseg" id="modeSeg"><button data-mode="interview-practice">Interview</button><button data-mode="sales">Sales</button></div>
-              <select id="mode" hidden><option value="sales">Sales or customer call</option><option value="interview-practice">Interview practice</option></select></div>
+            <div class="setctl"><div class="seg modeseg" id="modeSeg" role="group" aria-label="Call type"><button type="button" data-mode="interview-practice">Interview</button><button type="button" data-mode="sales">Sales</button><button type="button" data-mode="everyday">Everyday</button></div>
+              <select id="mode" hidden><option value="sales">Sales or customer call</option><option value="everyday">Everyday call</option><option value="interview-practice">Interview practice</option></select></div>
           </div>
         </div>
       </section>

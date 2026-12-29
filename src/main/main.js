@@ -219,7 +219,7 @@ function startCall() {
     // "Which interview is this?" was answered when Start call was clicked: it holds for this call only (see beginCall).
     ivAtStart: '',
   };
-  const pick = interviews ? interviews.beginCall(settings.mode === 'sales' ? { ivId: '', kind: 'practice' } : null) : null;
+  const pick = interviews ? interviews.beginCall(settings.mode !== 'interview-practice' ? { ivId: '', kind: 'practice' } : null) : null;
   call.ivAtStart = pick && pick.kind === 'real' ? pick.ivId : '';
   // The library search is NOT built here. Its helper process loads the saved index when the app opens and
   // rebuilds it in the background only when the library changes (0.8.6 built it here: a minute of frozen call).
@@ -399,13 +399,13 @@ async function analyzeCall(file) {
   if (!models.length) throw new Error('Add an AI key in Settings first (Groq and Gemini are free).');
   const words = String(r.transcript).split(/\s+/); const transcript = words.slice(-9000).join(' ');
   const user = `This is the transcript of ME's ${r.mode === 'interview-practice' ? 'job interview' : 'call'}${iv ? ` with ${iv.company} (${STAGES[iv.stage] || iv.stage})` : ''}.
-Speaker labels may all say ME even when the interviewer was talking, because both voices went through one mic. Work out who said what from the content.
-In "improve" and "worked", write to ME as "you" and call the other person "the interviewer". Never write the words ME or THEM there.
+Speaker labels may all say ME even when the other person was talking, because both voices went through one mic. Work out who said what from the content.
+In "improve" and "worked", write to ME as "you" and call the other person "${r.mode === 'sales' ? 'the customer' : r.mode === 'everyday' ? 'they' : 'the interviewer'}". Never write the words ME or THEM there.
 TRANSCRIPT:
 ${transcript}
 
 Return JSON only:
-{"asked":[{"q":"each question the interviewer asked, cleanly worded","answer":"ME's actual answer, in ME's own words, with filler words (like, um, uh, you know, kind of) removed and nothing invented, 60 to 220 words"}],
+{"asked":[{"q":"each question the other person asked, cleanly worded","answer":"ME's actual answer, in ME's own words, with filler words (like, um, uh, you know, kind of) removed and nothing invented, 60 to 220 words"}],
  "bestLines":["ME's 3 to 6 strongest, most natural sentences, copied word for word except filler words removed"],
  "styleNotes":["1 to 4 lasting patterns in how ME talks that future answers should copy, e.g. 'Opens with the result, then explains how'"],
  "likelyNext":["6 to 10 questions the next round will likely ask, based on what came up"],
@@ -726,7 +726,7 @@ function prepFollowUps(c, { question = '', answerText = '', keepOld = false } = 
   const gen = (c.fuGen = (c.fuGen || 0) + 1);
   c.fuPrepCtrl?.abort(); c.fuPrepCtrl = null;
   if (!keepOld) c.fuPrep = null;
-  if (settings.prepFollowUps === false || settings.mode === 'sales' || aiDone()) return;
+  if (settings.prepFollowUps === false || settings.mode !== 'interview-practice' || aiDone()) return;
   const keys = aiKeys(); const p = providers.providerOf(settings.fastModel);
   if (!keys[p] || p === 'codex') { perf.log('followups.skip', { why: p === 'codex' ? 'codex' : 'nokey' }); return; } // Codex is too slow for this
   const ctrl = new AbortController(); c.fuPrepCtrl = ctrl;
@@ -837,7 +837,7 @@ async function askAnswer(source, line = '') {
   if (shorter && !call.lastAnswer) { both('answer', { state: 'error', text: 'There is no answer to shorten yet.' }); return; }
   // A follow-up ("And then what?", "How did you measure that?"): the answer continues from her last answer instead of
   // starting over, and a saved answer only shows when a saved question clearly matches (followup.js). Instant, no AI call.
-  const interviewCall = settings.mode !== 'sales';
+  const interviewCall = settings.mode === 'interview-practice';
   // Her restated follow-up counts too ("So you're asking what the result was?").
   const fuKind = !toScreen && !expand && !shorter && !nextAi && interviewCall && source !== 'auto-me'
     ? (mine ? followUpKindOfHers(heard, { hasContext: Boolean(call.lastAnswer) }) : followUpKind(heard, { hasContext: Boolean(call.lastAnswer) })) : '';

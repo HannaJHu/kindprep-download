@@ -2,6 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const progOk = (b) => { if (window.Progress) window.Progress.ok(b); }; // a short green "done" on a button that worked (motion.js)
 const api = window.rm;
+let lastMode = '';
 let S = null; let inCall = false;
 
 // ---------- logos ----------
@@ -305,8 +306,9 @@ function fill(s) {
     if (el.selectedIndex < 0 && s[k] && /Model$/.test(k)) { const o = new Option(`${nameOf(s[k])} (saved, not in the list now)`, s[k]); o.dataset.gone = '1'; el.add(o); el.value = s[k]; }
   });
   if (!window.codexFoldSet) { window.codexFoldSet = true; $('codexFold').open = Boolean(s.useCodex) || ['fastModel', 'smartModel', 'backupModel', 'sampleWriter'].some((k) => /^codex/.test(s[k] || '')); }
-  document.querySelectorAll('#modeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === s.mode));
-  $('modeNote').textContent = s.mode === 'sales' ? 'Answers like a helpful seller, using your product facts and prices.' : 'Answers like you in an interview, using your stories and saved answers.';
+  document.querySelectorAll('#modeSeg button, #liveModeSeg button').forEach((b) => { const on = b.dataset.mode === s.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  $('callSetup').classList.toggle('noiv', s.mode !== 'interview-practice'); if (lastMode !== s.mode) { lastMode = s.mode; window.IV?.renderLivePick?.(); }
+  $('modeNote').textContent = $('liveModeNote').textContent = s.mode === 'sales' ? 'Answers like a helpful seller, using the products and prices in My facts.' : s.mode === 'everyday' ? 'For work meetings, appointments and chats. Short, friendly answers from My facts.' : 'Answers like you in an interview, using your stories and saved answers.';
   $('skipSilenceRow').hidden = s.sttEngine !== 'deepgram';
   $('triggerMouseButton').value = String(s.triggerMouseButton || 0);
   $('triggerAccelerator').value = s.triggerAccelerator || ''; $('expandAccelerator').value = s.expandAccelerator || '';
@@ -651,8 +653,8 @@ $('callBtn').addEventListener('click', () => {
   if (S && (S.sttEngine === 'deepgram' ? !KEYS.deepgram : !MODEL.ready)) { if (!MODEL.busy) { showTab('settings'); setSection('calls', true); } warn(MODEL.busy ? 'The speech download is still running. Try again in a few minutes.' : "Kindprep can't hear calls yet. Get the free speech-to-text in Settings, Calls and audio.", MODEL.busy ? '' : 'settings', true); return; }
   Capture.open();
   // One question first: which interview is this? (Its answer holds for this call only.)
-  // Sales calls have no interview, so there is nothing to ask.
-  const ask = S.mode !== 'sales' && window.IV;
+  // Sales and everyday calls have no interview, so there is nothing to ask.
+  const ask = S.mode === 'interview-practice' && window.IV;
   if (S && S.consentRemembered && ask) { // 1.0.17: remembered for practice only. A real call always asks.
     window.IV.renderCallPick($('callPickBox')); consentGoing = false; $('callPickDlg').showModal(); $('callPickGo').focus(); return;
   }
@@ -767,7 +769,7 @@ async function renderBrief(s = S) {
   const run = ++briefRun;
   const box = $('liveBrief'); $('homeBrief').hidden = true; // Home has no Before you join card
   const pick = (window.IV && window.IV.livePick) ? window.IV.livePick() : null;
-  if (!s || !s.addonBrief || !pick || !pick.ivId) { box.hidden = true; return; }
+  if (!s || s.mode !== 'interview-practice' || !s.addonBrief || !pick || !pick.ivId) { box.hidden = true; return; }
   let b = null; try { b = await api.iv.brief(); } catch { b = null; }
   if (run !== briefRun) return; // a newer pick already drew the card
   if (!b || b.id !== pick.ivId) { box.hidden = true; return; }
@@ -966,9 +968,10 @@ async function showCalls(pick, open = false) {
 // Search looks at the name, the summary and the date. The tag on each row switches Practice and Real interview.
 const OUTCOME_WORD = { next: 'Moved on', rejected: "Didn't move on", offer: 'Offer 🎉' };
 const resultBadge = (o, word) => `<i class="resbadge ${o}">${word || OUTCOME_WORD[o]}</i>`;
-const callGroup = (c) => (c.kind === 'real' ? 'real' : c.mode === 'sales' ? 'other' : 'practice');
+const notInterview = (c) => c.mode === 'sales' || c.mode === 'everyday';
+const callGroup = (c) => (c.kind === 'real' ? 'real' : notInterview(c) ? 'other' : 'practice');
 function callRow(c) {
-  const real = c.kind === 'real'; const canTag = !c.broken && c.mode !== 'sales';
+  const real = c.kind === 'real'; const canTag = !c.broken && !notInterview(c);
   const meta = `${esc(callWhen(c.startedAt))}${CALLS[0].id === c.id ? ' · latest' : ''}${c.broken ? '' : ` · ${c.words.toLocaleString()} words`}`;
   const tag = canTag ? `<button type="button" class="kindtoggle ${real ? 'real' : 'practice'}" data-kind-toggle="${real ? 'real' : 'practice'}" aria-label="${real ? 'Real interview' : 'Practice'}. Click to mark it as ${real ? 'practice' : 'a real interview'}." title="Click to mark it as ${real ? 'practice' : 'a real interview'}">${real ? 'Real interview' : 'Practice'}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4h7.5M7.5 2l2 2-2 2M10 8H2.5M4.5 6l-2 2 2 2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : '<span></span>';
   return `<div class="callcard ${c.id === callId ? 'on' : ''}" data-call="${esc(c.id)}">
@@ -1013,7 +1016,7 @@ async function showCall(id) {
   const c = await api.callGet(id);
   if (!c) { CALL = null; $('callTitle').textContent = 'Damaged call file'; $('report').textContent = 'This call file could not be read. Your other calls are fine.'; $('callMeta').textContent = ''; ['callRename', 'callPdfBtn', 'callAnalyzeBtn', 'callTranscriptBox', 'callAnalysis', 'callLengths', 'callKindRow', 'callOutcome', 'callNextPick'].forEach((x) => { $(x).hidden = true; }); return; }
   CALL = c; $('callNextPick').hidden = true; $('callOutcome').hidden = false;
-  $('callKindRow').hidden = c.mode === 'sales'; // real or practice is only for interviews
+  $('callKindRow').hidden = notInterview(c); // real or practice is only for interviews
   $('callTitle').textContent = c.title; ['callRename', 'callPdfBtn', 'callAnalyzeBtn'].forEach((x) => { $(x).hidden = false; }); $('callRenameRow').hidden = true;
   renderAnalysis(c.analysis); renderOutcome(c); renderKind(c);
   $('report').classList.toggle('muted', !c.report);
@@ -1620,7 +1623,7 @@ function placeGuideButton(done) {
   $('openGuide').hidden = done; // only the guide button: Update ready sits next to it
 }
 $('openArena').addEventListener('click', () => showTab('arena'));
-document.querySelectorAll('#modeSeg button').forEach((b) => b.addEventListener('click', () => save({ mode: b.dataset.mode })));
+document.querySelectorAll('#modeSeg button, #liveModeSeg button').forEach((b) => b.addEventListener('click', () => save({ mode: b.dataset.mode })));
 
 // ---------- practice arena ----------
 const nameOf = (m) => { for (const c of Object.values(CATALOG)) if (c.labels && c.labels[m]) return c.labels[m]; return m; };

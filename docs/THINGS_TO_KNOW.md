@@ -14,6 +14,9 @@ For whoever works on this app next.
 - Bringing back old work must never bring back an old yes to sharing (`src/main/restore.js`).
 - If the terms change in a way that matters, change `TERMS` in `src/renderer/guide.js`, so people are asked again.
 
+## Kinds of calls
+`mode` in the settings is `interview-practice`, `sales` or `everyday`. It changes what the AI is told (`systemBlocks`) and the report (`reportRules`), both in `src/main/claude.js`. Only interviews have an interview to pick.
+
 ## Outside services
 - **PostHog** gets the numbers. Its key in `src/main/collect-config.json` is public by design and can only add numbers.
 - **Email sign-up** stays hidden until `newsUrl` in that file has a web address.
@@ -21,4 +24,4 @@ For whoever works on this app next.
 
 ## Tests
 - `npm test` runs the quick ones.
-- `test/e2e/run.sh call.js` opens the real app with pretend servers. The others are `setup`, `break`, `restore`, `news`, `cloud`, `share`, `stuck` and `data`. They never send anything to the real services.
+- `test/e2e/run.sh call.js` opens the real app with pretend servers. The others are `setup`, `break`, `restore`, `news`, `cloud`, `share`, `stuck`, `data` and `calltypes`. They never send anything to the real services.

@@ -56,26 +56,42 @@
     $('gLocal').textContent = M.failed ? 'Try again' : 'Get the free one';
   }
 
+  // Setup fits what they picked: interviews, sales calls or everyday calls.
+  const use = () => window.RM.S?.mode || 'interview-practice';
+  const TRY_Q = { 'interview-practice': 'Tell me about yourself.', sales: 'What do you offer, and why should I pick you?', everyday: 'So, what have you been working on?' };
+  const FACT_HINT = {
+    'interview-practice': "I study nursing at City College and finish in May. I work weekends at a clinic, where I check in about 30 patients a day. I led a food drive that fed 60 families. I speak Spanish. My goal is to work in a children's hospital.",
+    sales: 'I sell home water filters. The basic one is $180 and the large one is $320. Setup takes one hour and is free. Filters last 6 months. People ask if it works with well water. It does. We give refunds for 30 days.',
+    everyday: 'I run a small bakery with 4 people. We open at 7. I am planning a second shop for spring. I like short, clear answers.',
+  };
   const STEPS = [
     {
-      id: 'hello', clip: 'how', title: 'Practice for your interview', next: "Let's start",
-      html: () => `<p class="lead">Practice your answers out loud and get one thing to fix. In a call where everyone agrees, Kindprep can also show your own answers on the screen.</p>
+      id: 'hello', clip: 'how', title: 'Welcome to Kindprep', next: "Let's start",
+      html: () => `<p class="lead">Practice interview answers out loud and get one thing to fix. On interview, sales and everyday calls where everyone agrees, Kindprep can also show you what to say.</p>
         <p>Setup has a few small steps and takes 5 to 10 minutes. You can stop any time, and it remembers where you were.</p>
         <p class="small">Used Kindprep before? <button id="gOld" class="linkbtn" type="button">Find my old work</button><span id="gCloudBox" hidden> or <button id="gCloud" class="linkbtn" type="button">sign in with Google</button></span></p>`,
       after: () => { $('gOld').addEventListener('click', () => { dlg.close(); window.OldWork.open(); }); $('gCloudBox').hidden = !window.Cloud?.on; $('gCloud').addEventListener('click', () => { dlg.close(); window.Cloud.ask(); }); },
     },
     {
       id: 'you', title: 'First, who are you?',
-      art: () => '<div class="gprev"><span class="muted small">Questions will fit you, like this one</span><p id="gPrev"></p></div>',
+      art: () => '<div class="gprev"><span class="muted small" id="gPrevTop">Questions will fit you, like this one</span><p id="gPrev"></p></div>',
       html: () => `<p class="lead">So the questions and answers fit you.</p>
+        <fieldset class="guse"><legend>What will you use it for most?</legend>
+          <label class="check"><input type="radio" name="gUse" value="interview-practice"> Interviews</label>
+          <label class="check"><input type="radio" name="gUse" value="sales"> Sales or customer calls</label>
+          <label class="check"><input type="radio" name="gUse" value="everyday"> Everyday calls, like meetings</label></fieldset>
         <label>Your name<input id="gName" type="text" maxlength="60" autocomplete="off" placeholder="Sam Lee"></label>
         <label>What you do or study<input id="gField" type="text" maxlength="80" autocomplete="off" placeholder="nursing student"></label>`,
       after: () => {
         $('gName').value = window.RM.S?.userName || ''; $('gField').value = window.RM.S?.field || '';
-        const show = () => { const n = $('gName').value.trim().split(/\s+/)[0]; const f = $('gField').value.trim(); $('gPrev').textContent = `Hi${n ? ` ${n}` : ''}! ${f ? `What made you pick ${/student|major/i.test(f) ? f.replace(/\b(student|major)\b/gi, '').trim() || 'your field' : `your work (${f})`}?` : 'Tell me about yourself.'}`; };
+        { const u = dlg.querySelector(`[name=gUse][value="${window.RM.S?.mode || ''}"]`); if (u) u.checked = true; }
+        const show = () => { const n = $('gName').value.trim().split(/\s+/)[0]; const f = $('gField').value.trim(); if (picked() !== 'interview-practice') { $('gPrev').textContent = TRY_Q[picked()]; return; } $('gPrev').textContent = `Hi${n ? ` ${n}` : ''}! ${f ? `What made you pick ${/student|major/i.test(f) ? f.replace(/\b(student|major)\b/gi, '').trim() || 'your field' : `your work (${f})`}?` : 'Tell me about yourself.'}`; };
+        const picked = () => dlg.querySelector('[name=gUse]:checked')?.value || 'interview-practice';
+        const fit = () => { $('gPrevTop').textContent = picked() === 'interview-practice' ? 'Questions will fit you, like this one' : 'It helps you answer things like this'; show(); };
+        dlg.querySelectorAll('[name=gUse]').forEach((r) => r.addEventListener('change', fit)); fit();
         $('gName').addEventListener('input', show); $('gField').addEventListener('input', show); show();
       },
-      run: async () => { await window.RM.save({ userName: $('gName').value.trim(), field: $('gField').value.trim() }); return true; },
+      run: async () => { await window.RM.save({ mode: dlg.querySelector('[name=gUse]:checked')?.value || 'interview-practice', userName: $('gName').value.trim(), field: $('gField').value.trim() }); return true; },
     },
     {
       id: 'ai', clip: 'key', skip: 'Do this later', title: () => `${first() ? `${esc(first())}, let's` : "Let's"} get your free AI key`,
@@ -162,18 +178,18 @@
     {
       id: 'facts', clip: 'facts', skip: 'Do this later', title: 'Tell it about you',
       html: () => `<p class="lead">Answers are built only from what you write here, so they stay true.</p>
-        <label>Paste your resume, or type a few lines<textarea id="gFacts" rows="7" placeholder="I study nursing at City College and finish in May. I work weekends at a clinic, where I check in about 30 patients a day. I led a food drive that fed 60 families. I speak Spanish. My goal is to work in a children's hospital."></textarea></label>
+        <label>${use() === 'sales' ? 'Type what you sell, the prices, and what people ask most' : use() === 'everyday' ? 'Type a few lines about you and your work' : 'Paste your resume, or type a few lines'}<textarea id="gFacts" rows="7" placeholder="${FACT_HINT[use()] || FACT_HINT['interview-practice']}"></textarea></label>
         <p class="muted small">Have a PDF? Open it, press Ctrl+A, then Ctrl+C, and paste it here.</p>
         <p id="gMsgF" class="muted small" role="status"></p>`,
       after: () => {
         $('gFacts').value = window.RM.S?.factSheet || '';
-        const n = () => { const l = $('gFacts').value.trim().length; say('gMsgF', l >= 200 ? '✓ Good. You can add more later in My facts.' : l ? 'Good start. Add one or two more lines, like a job, a project or a number.' : 'You can add more later in My facts.', l >= 200 ? 'ok-msg small' : 'muted small'); }; $('gFacts').addEventListener('input', n); n();
+        const n = () => { const l = $('gFacts').value.trim().length; say('gMsgF', l >= 200 ? '✓ Good. You can add more later in My facts.' : l ? `Good start. Add one or two more lines, like ${use() === 'sales' ? 'a price, how long it takes, or a common question' : 'a job, a project or a number'}.` : 'You can add more later in My facts.', l >= 200 ? 'ok-msg small' : 'muted small'); }; $('gFacts').addEventListener('input', n); n();
       },
       run: async () => { if ($('gFacts').value.trim() !== (window.RM.S?.factSheet || '').trim()) await window.RM.save({ factSheet: $('gFacts').value.trim() }); return true; },
     },
     {
       id: 'try', skip: 'Skip', title: 'Try it now, it\'s only pretend',
-      art: () => `<div class="gcall"><div class="cask">Tell me about yourself.</div><div class="gcapt" id="gCapt" role="status" aria-live="polite"></div><button type="button" id="gAsk" class="primary">Get answer</button></div>`,
+      art: () => `<div class="gcall"><div class="cask">${TRY_Q[use()] || TRY_Q['interview-practice']}</div><div class="gcapt" id="gCapt" role="status" aria-live="polite"></div><button type="button" id="gAsk" class="primary">Get answer</button></div>`,
       html: () => `<p class="lead">Someone just asked you a question.</p>
         <p class="gbig">Tap <kbd>Right Ctrl</kbd> on your keyboard, or click <b>Get answer</b>.</p>
         <p id="gMsgT" class="muted" role="status">${hasAi() ? '' : 'You have no AI key yet, so this shows a sample answer.'}</p>`,
@@ -188,7 +204,7 @@
         const ask = async () => {
           if (on) return; on = true; got = ''; $('gCapt').textContent = ''; $('gAsk').disabled = true; $('gAsk').textContent = 'Thinking...'; say('gMsgT', '');
           if (!hasAi()) { $('gCapt').textContent = `Hi, I'm ${first() || 'Sam'}. I like helping people, and I learn fast. (Sample)`; end(true); return; }
-          const r = await api.arenaRun('Tell me about yourself.', [window.RM.S.smartModel]).catch(() => ({ ok: false, error: 'It did not answer.' })); if (r && r.ok === false && on) end(false, r.error || 'It did not answer.');
+          const r = await api.arenaRun(TRY_Q[use()] || TRY_Q['interview-practice'], [window.RM.S.smartModel]).catch(() => ({ ok: false, error: 'It did not answer.' })); if (r && r.ok === false && on) end(false, r.error || 'It did not answer.');
         };
         const key = (e) => { if (e.code === 'ControlRight' && !e.repeat) { e.preventDefault(); ask(); } };
         addEventListener('keydown', key); offs.push(off, () => removeEventListener('keydown', key)); $('gAsk').addEventListener('click', ask);
@@ -198,7 +214,7 @@
       id: 'done', skip: "I'll look around myself", title: () => `${left().length ? 'Almost there' : "You're all set"}${first() ? `, ${esc(first())}` : ''}`, next: 'Show me around',
       art: () => { const S = window.RM.S || {}; const row = (ok, t, wait) => `<li class="${ok ? 'ok' : ''}">${ok ? '✓' : wait ? '…' : '○'} ${t}</li>`; return `<ul class="gcheck">${row(hasAi(), 'An AI key')}${row(canHear(), window.RM.MODEL.busy ? 'Hearing (still downloading)' : 'Hearing', window.RM.MODEL.busy)}${row((S.factSheet || '').trim().length >= 200, 'Facts about you')}</ul>`; },
       html: () => `<p class="lead">${left().length ? `${left().length === 1 ? 'One thing is' : left().length === 2 ? 'Two things are' : 'Three things are'} left. Home shows you ${left().length === 1 ? 'what to do' : 'each one'}.` : 'Everything you need is ready.'}</p>
-        <p>Next is a tour with 4 quick stops. It takes under a minute.</p>
+        <p>Next is a tour with ${use() === 'interview-practice' ? 4 : 3} quick stops. It takes under a minute.</p>
         <p class="muted small">Before a real call, tell everyone you use Kindprep and check that the rules allow it.</p>
         <p id="gMail" hidden>Want an email when there is a big update? It's optional. We may also send a few short surveys. <button id="gMailGo" type="button" class="linkbtn">Sign up in my browser</button></p>`,
       after: () => { const n = window.DataAsk?.news; $('gMail').hidden = !n; $('gMailGo').addEventListener('click', () => api.openLink(n)); },

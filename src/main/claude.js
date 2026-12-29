@@ -114,9 +114,10 @@ function styleText(settings) {
 }
 
 function systemBlocks(settings) {
-  const sales = settings.mode !== 'interview-practice';
-  const role = sales
-    ? 'ME is on a sales or customer call. THEM is the customer. ME sells the product.'
+  const role = settings.mode === 'everyday'
+    ? 'ME is on an everyday call, like a work meeting, an appointment or a chat. THEM is everyone else on the call. Nobody is being interviewed and ME is not selling anything. Keep it short, natural and friendly.'
+    : settings.mode !== 'interview-practice'
+    ? 'ME is on a sales or customer call. THEM is the customer. ME sells the product. Answer what they asked first, then say how it helps them, in plain words. Never push. Never promise a price, discount, date or result that is not in the fact sheet, notes or transcript: say ME will check and get back to them.'
     : `ME is in a job or internship interview. THEM is the interviewer.${fieldOf(settings) ? ` ME is: ${fieldOf(settings)}.` : ''}`;
   const samples = (settings.voiceSamples || []).filter((s) => s.a && s.a.trim());
   const rules = `You are Kindprep, a live assistant. Your words appear as captions over a video call.
@@ -528,10 +529,21 @@ Summary, Questions they asked, How you did, Filler words, Best lines you said (c
 Action items, Follow-up email draft (in your own voice, as you would write it).
 Under "Questions they asked", list each question plainly, with no notes in brackets after it.
 Use short, simple sentences. Be honest and specific.`;
+// Sales and everyday calls have no interviewer. The headings other code reads (Summary, Questions they asked) stay the same.
+function reportRules(mode) {
+  if (mode !== 'sales' && mode !== 'everyday') return REPORT_RULES;
+  const sales = mode === 'sales';
+  return REPORT_RULES.replace('"the interviewer" (or "they")', sales ? '"the customer" (or "they")' : '"they", or by name if the call says it')
+    .replace('"Practice on teamwork questions"', sales ? '"Pricing call with a new customer"' : '"Weekly plan with the team"')
+    .replace('"Practice on why this internship"', sales ? '"Follow up on the spring order"' : '"Call about the kitchen repair"')
+    .replace('How you did, Filler words, Best lines you said (copy your strongest spoken answers word for word),', sales
+      ? 'What they care about, Worries they had, Prices and promises you said (word for word, or "None"), How you did,' : 'What was decided (or "Nothing yet"),')
+    .replace('Action items,', 'Action items (who does what, and by when if someone said it),');
+}
 async function report({ apiKey, settings, transcript, stats, ai = null }) {
   if (!apiKey) return otherAi(ai, (short, free) => {
     const words = String(transcript).split(/ +/); const max = free ? (short ? 1500 : 4000) : (short ? 5000 : 30000); const cut = words.length > max;
-    return { maxTokens: 1500, system: systemBlocks(settings)[0].text, user: `The call is over. Write a short after-call report for ME. ${REPORT_RULES}
+    return { maxTokens: 1500, system: systemBlocks(settings)[0].text, user: `The call is over. Write a short after-call report for ME. ${reportRules(settings.mode)}
 
 Word stats: ${JSON.stringify(stats)}
 
@@ -541,7 +553,7 @@ ${cut ? words.slice(-max).join(' ') : transcript}` };
   const model = claudeOnly(settings.smartModel, 'claude-sonnet-5-5');
   const res = await getClient(apiKey).messages.create({
     model, max_tokens: 1500, ...fast(model), system: systemBlocks(settings),
-    messages: [{ role: 'user', content: `The call is over. Write a short after-call report for ME. ${REPORT_RULES}
+    messages: [{ role: 'user', content: `The call is over. Write a short after-call report for ME. ${reportRules(settings.mode)}
 
 Word stats: ${JSON.stringify(stats)}
 
@@ -552,7 +564,7 @@ ${transcript}` }],
   return text(res);
 }
 
-module.exports = { EXPAND_TASK, REPORT_RULES, POINTS_TASK, shorterTask, regenTask, voiceRules, fieldOf, userTurn, FOLLOWUP_TASK, HONEST_RESULTS, prepTask, parseFollowUps, prepFollowUps, openerOf,
+module.exports = { EXPAND_TASK, REPORT_RULES, reportRules, POINTS_TASK, shorterTask, regenTask, voiceRules, fieldOf, userTurn, FOLLOWUP_TASK, HONEST_RESULTS, prepTask, parseFollowUps, prepFollowUps, openerOf,
   answer, answerWith, styleText, coach, isQuestionLLM, report, draftFactSheet, keyTermsFrom, nameTermsFrom,
   uncheckedNumbers, fallbackLine, friendlyError, systemBlocks, usage, track,
 };

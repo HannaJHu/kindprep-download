@@ -21,7 +21,7 @@ const DEFAULTS = {
   userName: '',              // your name, so speech-to-text and the AI spell it right
   field: '',                 // what you do or study, like "nursing student": the AI words answers for that field
   voicePhrases: '',          // phrases you like to say, separated by commas; the AI uses them where they are true
-  mode: 'interview-practice', // 'interview-practice' | 'sales'
+  mode: 'interview-practice', // 'interview-practice' | 'sales' | 'everyday'
   sampleWriter: '',          // which AI writes sample answers ('' = automatic, free first)
   addonCueCards: false, addonChips: false, addonBrief: false, addonRoundModes: false, // add-ons, off until you turn them on
   cueMode: 'full',           // cue card mode: 'full' answer or 'points'

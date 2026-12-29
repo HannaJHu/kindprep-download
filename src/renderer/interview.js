@@ -1233,14 +1233,16 @@
   // During a call it switches this call's interview. Before a call it changes what Start call suggests.
   $('liveIvChip').addEventListener('click', () => { const open = $('callSetup').classList.toggle('open'); $('liveIvChip').setAttribute('aria-expanded', String(open)); });
   function renderLivePick() {
-    const p = currentPick();
+    if (!ST) return;
+    const mode = window.RM?.S?.mode; const other = mode === 'sales' ? 'Sales call' : mode === 'everyday' ? 'Everyday call' : ''; // these have no interview
+    const p = other ? { ...currentPick(), ivId: '', stage: '', kind: 'practice' } : currentPick();
     const opts = pickOptions(p);
     for (const id of ['liveIv', 'liveIvTop']) { if (document.activeElement !== $(id)) $(id).innerHTML = opts; }
     $('liveKind').hidden = !p.ivId;
     $('liveKind').querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.kind === p.kind); b.setAttribute('aria-pressed', String(b.dataset.kind === p.kind)); });
     $('liveIvState').textContent = ST.inCall ? pickHint(p) : `${pickHint(p)} You can change it when you start the call.`;
     { const o = $('liveIv').selectedOptions[0]; const chip = $('liveIvChip');
-      chip.innerHTML = `<span class="muted">This call</span> <b>${esc(o ? o.textContent : 'Just practice')}</b>${p.ivId ? ` · ${p.kind === 'real' ? 'Real interview' : 'Practice'}` : ''} <span class="chipchange">Change</span>`;
+      chip.innerHTML = `<span class="muted">This call</span> <b>${esc(other || (o ? o.textContent : 'Just practice'))}</b>${p.ivId ? ` · ${p.kind === 'real' ? 'Real interview' : 'Practice'}` : ''} <span class="chipchange">Change</span>`;
       if (!ST.inCall) { $('callSetup').classList.remove('open'); chip.setAttribute('aria-expanded', 'false'); } }
     const cur = ST.interviews.find((x) => x.id === p.ivId);
     $('livePrepCard').hidden = !cur || !(cur.questions || []).some((q) => !q.answer?.approved && (!q.draft?.cues?.length || q.draft.fromCall));
@@ -1312,6 +1314,7 @@
   window.IV = {
     sub,
     // The Live call pick ({ ivId, kind, stage }; ivId '' is Just practice) and the short round names, for Before you join.
+    renderLivePick,
     livePick: () => (ST ? currentPick() : null),
     roundName: (k) => (ST ? roundName(k) : k),
     // Leaving Practice while answering: the answer stops and is still coached (the mic never stays on in the background).

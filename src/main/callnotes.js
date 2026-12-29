@@ -39,7 +39,7 @@ function autoTitle(rec) {
   if (item && cleanTitle(item[1])) return cleanTitle(item[1]).slice(0, 90);
   const them = String(rec.transcript || '').split('\n').find((l) => /^THEM:/.test(l));
   if (them) return cleanTitle(firstSentence(them.replace(/^THEM:\s*/, ''))).slice(0, 80);
-  return rec.mode === 'interview-practice' ? 'Interview call' : 'Call';
+  return rec.mode === 'interview-practice' ? 'Interview call' : rec.mode === 'sales' ? 'Sales call' : 'Call';
 }
 
 // "ME: hi\nTHEM: hello" -> [{ who: 'ME', text: 'hi' }, ...]. Lines without a label join the line before.

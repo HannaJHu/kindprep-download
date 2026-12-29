@@ -69,7 +69,7 @@ function pastInterviews(interviews, calls, now = Date.now()) {
   }
   // Real calls that are not tied to any interview still count.
   for (const c of calls || []) {
-    if (callKind(c) !== 'real' || res.get(c.id).ivId || c.mode === 'sales') continue;
+    if (callKind(c) !== 'real' || res.get(c.id).ivId || c.mode === 'sales' || c.mode === 'everyday') continue;
     rows.push({ ivId: '', company: autoTitle(c), role: '', stage: '', at: c.startedAt, result: CLOSED.includes(c.outcome) ? c.outcome : 'open',
       rounds: [], movedOn: c.outcome === 'next', calls: [{ id: c.id, startedAt: c.startedAt, title: autoTitle(c) }] });
   }

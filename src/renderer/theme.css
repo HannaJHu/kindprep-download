@@ -2337,3 +2337,10 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible, input[type=
 #dataDlg .databtns { gap: 8px; margin-top: 14px; } #dataDlg .databtns[hidden], #dataDlg fieldset[hidden] { display: none; } #dataDlg .databtns button { flex: 1; } /* the same look and size: no answer is pushed */
 #dataDlg ul { margin: 0 0 12px; padding-left: 20px; } #dataDlg li { margin: 3px 0; } #dataDlg details { margin-bottom: 12px; } #dataWhat p { margin: 0 0 4px; } #dataWhat[hidden] { display: none; }
 dialog#privacyDlg:not(#x) { width: min(640px, 94vw); padding: 20px 26px; } #privacyDlg .row { flex-wrap: wrap; } /* wide enough to read without scrolling */
+
+/* 1.0.29: what kind of call it is. Sales and everyday calls have no interview to pick. */
+.callkindrow { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.callkindrow h2 { margin: 0; font-size: 17px; } .callkindrow .seg { margin: 0; } .callkindrow p { margin: 0; flex: 1 1 100%; }
+.callsetup.noiv > .callsetuphead, .callsetup.noiv > .bankrow, .callsetup.noiv > .pickhint { display: none; }
+.callsetup.noiv > .callkindrow { margin-bottom: 0; }
+.guse { border: 0; padding: 0; margin: 0 0 12px; } .guse legend { padding: 0; margin-bottom: 6px; } .guse .check { margin: 4px 0; }

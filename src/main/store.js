@@ -184,12 +184,30 @@ function keyProblem(name, k) {
   if (name === 'anthropic') {
     if (/^sk-ant-oat/.test(k)) return 'That is a Claude Code login token, not an API key. Make an API key at console.anthropic.com, API keys.';
     if (/^sk-ant-admin/.test(k)) return 'That is an admin key. It cannot write answers. Make a normal API key at console.anthropic.com, API keys.';
-    if (!/^sk-ant-api/.test(k)) return 'That does not look like a Claude API key. It should start with sk-ant-api.';
-    if (k.length < 60) return 'That Claude key looks cut off. Copy the whole key again.';
+    const other = /^gsk_/.test(k) ? 'a Groq key' : /^(AIza|AQ\.)/.test(k) ? 'a Gemini key' : /^sk-(proj|svcacct)-/.test(k) ? 'a ChatGPT key' : '';
+    if (other) return `That is ${other}. Paste it in its own box, and put your Claude key here.`;
+    if (k.length < 30 || (/^sk-ant-api/.test(k) && k.length < 60) || /\.\.\.|…/.test(k)) return 'That is only part of the key, or its name. Make a new key and click Copy to get the whole thing.';
+    // Any other style is not judged here. Claude is asked if it works (see claudeKeyCheck), because the look of keys can change.
   }
   if (name === 'openai' && !/^sk-/.test(k)) return 'That does not look like an OpenAI key. It should start with sk-.';
   if (name === 'groq' && !/^gsk_/.test(k)) return 'That does not look like a Groq key. It should start with gsk_.';
   return '';
+}
+
+// What was pasted, cleaned up. A copied line like ANTHROPIC_API_KEY="sk-ant-..." gives just the key.
+function cleanKey(name, raw) {
+  const s = String(raw || ''); const flat = s.replace(/\s+/g, '').replace(/^['"`]+|['"`]+$/g, '');
+  if (name !== 'anthropic' || /^sk-ant-/.test(flat)) return flat;
+  const m = s.match(/sk-ant-[\w-]{20,}/); return m ? m[0] : flat;
+}
+
+// Asks Claude if a key works. Lists the models, which writes nothing and costs nothing. Returns a plain-English problem, or ''.
+async function claudeKeyCheck(k, get = fetch) {
+  try {
+    const r = await get(`${(process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/+$/, '')}/v1/models?limit=1`, { headers: { 'x-api-key': k, 'anthropic-version': '2023-06-01' }, signal: AbortSignal.timeout(8000) });
+    if (r.status === 401) return 'Claude says this key does not work. It may be turned off, expired or not fully copied. Make a new key and click Copy.';
+    return ''; // busy or anything else is not about the key
+  } catch { return /^sk-ant-/.test(k) ? '' : 'Could not reach Claude to check this key. Check your internet and click Save again.'; }
 }
 
 // Knowledge files: your resume, spec docs, price sheets. Copied into the app's folder.
@@ -231,4 +249,4 @@ function knowledgeBlocks() {
 
 const knowledgePath = (name) => path.join(knowledgeDir(), path.basename(name));
 
-module.exports = { knowledgePath, getSettings, saveSettings, setKey, getKey, hasKey, keyHint, keyProblem, DEFAULTS, listKnowledge, addKnowledge, removeKnowledge, knowledgeBlocks };
+module.exports = { knowledgePath, getSettings, saveSettings, setKey, getKey, hasKey, keyHint, keyProblem, cleanKey, claudeKeyCheck, DEFAULTS, listKnowledge, addKnowledge, removeKnowledge, knowledgeBlocks };

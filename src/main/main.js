@@ -1097,10 +1097,10 @@ function setupIPC() {
     return settings;
   });
   const oldKeys = {}; // the key each new one replaced, in memory only, so a wrong paste can be undone
-  ipcMain.handle('key:set', (_e, name, value) => {
+  ipcMain.handle('key:set', async (_e, name, value) => {
     if (!['anthropic', 'deepgram', 'openai', 'gemini', 'groq'].includes(name)) return { ok: false };
-    const key = String(value || '').replace(/\s+/g, '').replace(/^['"`]+|['"`]+$/g, '');
-    const problem = store.keyProblem(name, key);
+    const key = store.cleanKey(name, value);
+    const problem = store.keyProblem(name, key) || (name === 'anthropic' ? await store.claudeKeyCheck(key) : '');
     if (problem) return { ok: false, error: problem }; // the old saved key stays
     const old = store.getKey(name);
     try { store.setKey(name, key); if (old !== key) oldKeys[name] = old; return { ok: true }; } catch (e) { return { ok: false, error: e.message }; }
@@ -1133,7 +1133,7 @@ function setupIPC() {
         }
       }
       const why = claude.friendlyError(last);
-      out[p] = { ok: false, msg: why, kind: /was rejected/.test(why) ? 'rejected' : /No internet/.test(why) ? 'offline' : 'other', detail: String(last?.message || last).slice(0, 300) };
+      out[p] = { ok: false, msg: why, kind: /was rejected/.test(why) ? 'rejected' : /No internet/.test(why) ? 'offline' : 'other', detail: /is busy right now/.test(claude.friendlyError(last)) ? '' : String(last?.message || last).slice(0, 300) };
     };
     const dg = async () => {
       const k = store.getKey('deepgram');

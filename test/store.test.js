@@ -49,8 +49,8 @@ test('a damaged settings file is backed up, not thrown away', () => {
 test('catches common key paste mistakes', () => {
   assert.match(store.keyProblem('anthropic', 'sk-ant-oat01-abc'), /Claude Code login token/);
   assert.match(store.keyProblem('anthropic', 'sk-ant-admin01-abc'), /admin key/);
-  assert.match(store.keyProblem('anthropic', 'Kindprep'), /should start with sk-ant-api/);
-  assert.match(store.keyProblem('anthropic', 'sk-ant-api03-short'), /cut off/);
+  assert.match(store.keyProblem('anthropic', 'Kindprep'), /only part of the key, or its name/);
+  assert.match(store.keyProblem('anthropic', 'sk-ant-api03-short'), /only part/);
   assert.equal(store.keyProblem('anthropic', `sk-ant-api03-${'x'.repeat(90)}`), '');
   assert.equal(store.keyProblem('gemini', 'AIzaSomething'), '');
 });
@@ -67,4 +67,15 @@ test('0.9.1: follow-up settings only add defaults, and saved values win', () => 
   store.saveSettings({ prepFollowUps: false, followUpDrill: true });
   s = store.getSettings();
   assert.equal(s.prepFollowUps, false); assert.equal(s.followUpDrill, true); assert.equal(s.factSheet, 'Old facts');
+});
+
+test('a Claude key in any style is checked with Claude, not by how it looks', async () => {
+  const k = `sk-ant-new-${'x'.repeat(60)}`;
+  assert.equal(store.keyProblem('anthropic', k), ''); assert.equal(store.keyProblem('anthropic', 'z'.repeat(70)), '');
+  assert.match(store.keyProblem('anthropic', `gsk_${'x'.repeat(50)}`), /Groq key/); assert.match(store.keyProblem('anthropic', 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz...wxyz'), /only part/);
+  assert.equal(store.cleanKey('anthropic', `export ANTHROPIC_API_KEY="${k}"`), k); assert.equal(store.cleanKey('anthropic', ` ${k}\n`), k);
+  let sent; const say = (status) => async (u, o) => { sent = [u, o.headers['x-api-key']]; return { status }; };
+  assert.equal(await store.claudeKeyCheck(k, say(200)), ''); assert.ok(sent[0].endsWith('/v1/models?limit=1') && sent[1] === k);
+  assert.match(await store.claudeKeyCheck(k, say(401)), /does not work/); assert.equal(await store.claudeKeyCheck(k, say(529)), '');
+  const off = async () => { throw new Error('offline'); }; assert.equal(await store.claudeKeyCheck(k, off), ''); assert.match(await store.claudeKeyCheck('z'.repeat(70), off), /Could not reach Claude/);
 });

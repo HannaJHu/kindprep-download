@@ -168,7 +168,7 @@ const PERSONAS = {
   lead: 'THE INTERVIEWER IS AN EXPERT IN THIS FIELD: cares about depth, what ME personally built, numbers, tradeoffs and how ME debugged. Be strict on vague parts. The follow-up should dig into a technical detail ("why that part?", "how did you measure it?").',
   manager: 'THE INTERVIEWER IS A HIRING MANAGER: cares about ownership, results, teamwork, and whether ME would do well on the team. The follow-up should be about impact, a hard moment, or working with others.',
 };
-async function grade({ keys, models, geminiKind, settings, interview, question, transcript, seconds, persona = '' }) {
+async function grade({ keys, models, geminiKind, settings, interview, question, transcript, seconds, typed = false, persona = '' }) {
   const [lo, hi] = TARGET[question.type] || TARGET.general;
   const technical = question.type === 'technical';
   const roast = interview.id === 'roast';
@@ -184,7 +184,7 @@ ${learned ? `\nWHAT THE APP ALREADY LEARNED ABOUT ME'S STYLE:\n${learned}` : ''}
 
 INTERVIEW: ${interview.company}, ${STAGES[interview.stage] || interview.stage}
 QUESTION (${question.type}): ${question.text}
-TARGET LENGTH: ${lo} to ${hi} seconds. ME spoke for ${Math.round(seconds)} seconds.
+TARGET LENGTH: ${lo} to ${hi} seconds. ${typed ? `ME typed this answer. Said out loud it would take about ${Math.round(seconds)} seconds. Do not comment on voice, pace or filler words.` : `ME spoke for ${Math.round(seconds)} seconds.`}
 ME'S ANSWER (speech-to-text, may have small mistakes):
 ${transcript}
 
@@ -200,6 +200,20 @@ ${PERSONAS[persona] ? `${PERSONAS[persona]}\n` : ''}- beats: the parts this ques
 ${roast ? '- This is a RESUME ROAST: judge whether ME defended the resume line with personal ownership, proof for numbers, and how it worked. beats: Ownership, Proof, How it worked, Result.\n' : ''}- followUp: ${technical ? 'a probing "why" or "what if" question about ME\'s reasoning (for example what if the main number doubles).' : 'one natural follow-up the interviewer would ask next (for example "Which part did you fully own?").'}
 Return JSON: {"beats":[{"name":"...","hit":true}],"goodLine":"...","praise":"...","fix":"...","better":"...","changed":["..."],"styleNotes":["..."],"scores":{"answered":3,"structure":3,"specific":3,"impact":3,"delivery":3},"followUp":"..."}` });
   return { ...r.json, model: r.model };
+}
+
+// No AI key yet: a small check with plain rules, on this laptop. It counts and looks for a few things; it does not judge the story.
+function quickCheck({ question, transcript, seconds, fillers = 0, typed = false }) {
+  const t = String(transcript || ''); const words = t.split(/\s+/).filter(Boolean).length; const [lo, hi] = TARGET[question.type] || TARGET.general;
+  const beats = [{ name: 'Long enough', hit: seconds >= lo * 0.6 }, { name: 'Not too long', hit: seconds <= hi * 1.25 },
+    { name: 'A number', hit: /\d|\b(?:two|three|four|five|six|seven|eight|nine|ten|dozen|hundred|thousand|half|twice)\b/i.test(t) },
+    { name: 'What you did', hit: /\bI(?:'ve| have)? (?:\w+ly )?(?:\w+ed|led|made|built|ran|wrote|taught|found|took|gave|sold|won|kept|set|went|began|did|helped)\b/i.test(t) }];
+  if (!typed) beats.push({ name: 'Few filler words', hit: fillers <= Math.max(2, words * 0.04) });
+  const miss = (n) => beats.some((b) => b.name === n && !b.hit);
+  const fix = miss('Long enough') ? 'Say a little more. Add one real example.' : miss('What you did') ? 'Say what you did yourself. Start a sentence with "I", like "I led" or "I made".'
+    : miss('A number') ? 'Add one number, like how many people, how long or how much.' : miss('Not too long') ? 'Make it shorter. Keep one example and stop after the result.'
+      : miss('Few filler words') ? 'Pause instead of saying "um" or "like".' : 'Good base. Next time, end with what happened because of you.';
+  return { quick: true, beats, fix, scores: null, model: '' };
 }
 
 // Talking points before ME answers: 3 or 4 short bullets from ME's own facts, in the order to say them.
@@ -306,4 +320,4 @@ async function splitQA({ keys, models, geminiKind, text }) {
   return { questions, askThem: [], skipped: [], byAI: true, model: r.model };
 }
 
-module.exports = { consult, splitQA, drillFollowUp, drillFallback, drillTip, DRILL_FOCUS, askThemQuestions, keyPoints, talkingPoints, techQuestions, roastQuestions, TOPIC_NAMES, guessQuestions, draftStories, draftAnswer, grade, parseJson, SKILL };
+module.exports = { consult, splitQA, drillFollowUp, drillFallback, drillTip, DRILL_FOCUS, askThemQuestions, keyPoints, talkingPoints, techQuestions, roastQuestions, TOPIC_NAMES, guessQuestions, draftStories, draftAnswer, grade, quickCheck, parseJson, SKILL };

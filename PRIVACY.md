@@ -1,6 +1,6 @@
 # Kindprep privacy
 
-Last updated December 24, 2026
+Last updated December 29, 2026
 
 Kindprep is a free test version for Windows. This page says what happens to your information.
 
@@ -8,7 +8,7 @@ Kindprep is a free test version for Windows. This page says what happens to your
 
 - Kindprep has no server and no accounts. The maker of Kindprep does not get your calls, notes or keys.
 - Kindprep sends information to other companies so it can work. You use your own keys with them.
-- During a call, the sound of **both sides** goes to Deepgram, unless you pick free speech-to-text on your laptop.
+- If you pick the free hearing, sound stays on your laptop. If you pick Deepgram, the sound of **both sides** of a call goes to Deepgram.
 - The words from a call, and facts about you, go to the AI companies you added keys for.
 - What you save sits on your laptop as plain files. Only your keys and your Google sign-in are encrypted.
 - If **you** choose to sign in with Google, a copy of your work also goes into your own Google Drive. This is off until you sign in.
@@ -89,7 +89,7 @@ So you can tap Right Ctrl in any app, Kindprep listens for that key across Windo
 
 - We do not sell your information.
 - We do not show ads.
-- We do not track how you use the app. The Help page can copy a list of app facts for you. It goes nowhere unless you paste it.
+- We do not track how you use the app. **Share my stats** in Settings, Help makes a short list of numbers, like how many answers you practiced. It shows you the whole list first, and it goes nowhere unless you copy it and send it yourself. The Help page can copy a list of app facts for you. It goes nowhere unless you paste it.
 
 ## Things you can turn off
 

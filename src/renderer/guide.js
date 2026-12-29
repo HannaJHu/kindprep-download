@@ -58,8 +58,8 @@
 
   const STEPS = [
     {
-      id: 'hello', clip: 'how', title: 'Know what to say on any call', next: "Let's start",
-      html: () => `<p class="lead">Someone asks a question. You press one button. Your own answer shows up on the screen.</p>
+      id: 'hello', clip: 'how', title: 'Practice for your interview', next: "Let's start",
+      html: () => `<p class="lead">Practice your answers out loud and get one thing to fix. In a call where everyone agrees, Kindprep can also show your own answers on the screen.</p>
         <p>Setup has a few small steps and takes 5 to 10 minutes. You can stop any time, and it remembers where you were.</p>
         <p class="small">Used Kindprep before? <button id="gOld" class="linkbtn" type="button">Find my old work</button><span id="gCloudBox" hidden> or <button id="gCloud" class="linkbtn" type="button">sign in with Google</button></span></p>`,
       after: () => { $('gOld').addEventListener('click', () => { dlg.close(); window.OldWork.open(); }); $('gCloudBox').hidden = !window.Cloud?.on; $('gCloud').addEventListener('click', () => { dlg.close(); window.Cloud.ask(); }); },
@@ -80,8 +80,9 @@
     {
       id: 'ai', clip: 'key', skip: 'Do this later', title: () => `${first() ? `${esc(first())}, let's` : "Let's"} get your free AI key`,
       html: () => `<p class="lead">A key is like a password that lets Kindprep use an AI. You copy it once. Groq gives you one for free.</p>
-        <ol class="gsteps"><li>${link('https://console.groq.com/keys', 'Open Groq', 'primary')} and sign in.</li><li>Click <b>Create API Key</b>, name it anything, then click <b>Copy</b>.</li><li>Come back and paste it here.</li></ol>
+        <ol class="gsteps"><li>${link('https://console.groq.com/keys', 'Open Groq', 'primary')} and make a free account. You can use your Google account.</li><li>Click <b>Create API Key</b>. Name it Kindprep. Click <b>Copy</b>. Groq shows the key only once.</li><li>Come back here and paste it. It starts with <b>gsk_</b>.</li></ol>
         ${keyField('gKeyQ', 'Groq key', 'gsk_...')}
+        <p class="muted small">Groq is a company that runs AI. It is not Grok from X. A ChatGPT or Claude plan is not a key. Not now? Click Do this later. You can still practice with a simple check.</p>
         <p id="gMsgA" class="muted" role="status">${hasAi() ? '✓ You already have a key. Click Next.' : ''}</p>
         <details class="setfold"><summary>Use Claude, Gemini or ChatGPT instead</summary>
           <p><b>Claude writes the best answers.</b> It costs about 1 cent an answer. Add $5 under Billing, then make a key. A Claude Pro plan doesn't include one. ${link('https://console.anthropic.com/settings/keys', 'Open Claude')}</p>
@@ -101,7 +102,7 @@
       },
     },
     {
-      id: 'hear', clip: 'hear', skip: 'Do this later', title: 'Let it turn voices into words',
+      id: 'hear', clip: 'hear', skip: 'Do this later', title: 'Let Kindprep hear you',
       html: () => `<p class="lead">The free one runs on this laptop, so the sound never leaves it. It is one 310 MB download.</p>
         <div class="row"><button id="gLocal" type="button" class="primary">Get the free one</button></div>
         <progress id="gBar" max="100" value="0" aria-label="Download" hidden></progress>
@@ -161,11 +162,12 @@
     {
       id: 'facts', clip: 'facts', skip: 'Do this later', title: 'Tell it about you',
       html: () => `<p class="lead">Answers are built only from what you write here, so they stay true.</p>
-        <label>Paste your resume, or type a few lines<textarea id="gFacts" rows="7" placeholder="I study nursing at City College. I work weekends at a clinic. I led a food drive that fed 60 families."></textarea></label>
+        <label>Paste your resume, or type a few lines<textarea id="gFacts" rows="7" placeholder="I study nursing at City College and finish in May. I work weekends at a clinic, where I check in about 30 patients a day. I led a food drive that fed 60 families. I speak Spanish. My goal is to work in a children's hospital."></textarea></label>
+        <p class="muted small">Have a PDF? Open it, press Ctrl+A, then Ctrl+C, and paste it here.</p>
         <p id="gMsgF" class="muted small" role="status"></p>`,
       after: () => {
         $('gFacts').value = window.RM.S?.factSheet || '';
-        const n = () => { const l = $('gFacts').value.trim().length; say('gMsgF', l >= 200 ? '✓ Good. You can add more later in My facts.' : l ? 'Good start. A few more lines make better answers.' : 'You can add more later in My facts.', l >= 200 ? 'ok-msg small' : 'muted small'); }; $('gFacts').addEventListener('input', n); n();
+        const n = () => { const l = $('gFacts').value.trim().length; say('gMsgF', l >= 200 ? '✓ Good. You can add more later in My facts.' : l ? 'Good start. Add one or two more lines, like a job, a project or a number.' : 'You can add more later in My facts.', l >= 200 ? 'ok-msg small' : 'muted small'); }; $('gFacts').addEventListener('input', n); n();
       },
       run: async () => { if ($('gFacts').value.trim() !== (window.RM.S?.factSheet || '').trim()) await window.RM.save({ factSheet: $('gFacts').value.trim() }); return true; },
     },
@@ -215,7 +217,14 @@
   }
   async function finish() { dlg.close(); await window.RM.save({ setupDone: true, guideStep: '' }); window.RM.refreshHome(); }
 
-  const leave = () => { offs.splice(0).forEach((f) => f()); clearTimeout(onPaste.t); };
+  // What was typed is kept however the step is left: Back, Do this later, Escape or the X.
+  function keepTyped() {
+    const S = window.RM.S; if (!S) return; const p = {}; const v = (id) => $(id)?.value.trim();
+    if ($('gName') && (v('gName') !== (S.userName || '') || v('gField') !== (S.field || ''))) { p.userName = v('gName'); p.field = v('gField'); }
+    if ($('gFacts') && v('gFacts') !== (S.factSheet || '').trim()) p.factSheet = v('gFacts');
+    if (Object.keys(p).length) window.RM.save(p);
+  }
+  const leave = () => { keepTyped(); offs.splice(0).forEach((f) => f()); clearTimeout(onPaste.t); };
   function render() {
     leave(); const s = STEPS[step]; const last = step === STEPS.length - 1;
     body.innerHTML = `<div class="gart">${s.clip ? `<div data-clip="${s.clip}"></div>` : s.art()}</div><div class="gmain"><h2 id="gTitle" tabindex="-1">${typeof s.title === 'function' ? s.title() : s.title}</h2>${s.html()}</div>`;
@@ -246,11 +255,11 @@
   $('gClose').addEventListener('click', () => { try { localStorage.setItem('rmGuideClosed', '1'); } catch { /* ignore */ } dlg.close(); });
   $('gBack').addEventListener('click', () => { if (step > 0) go(-1, false); });
   // Closing with Esc counts as "later": it opens again next time until finished.
-  dlg.addEventListener('close', () => { leave(); starters().then(window.RM.refreshHome); }); // closed early: Practice still has questions
+  dlg.addEventListener('close', () => { leave(); body.replaceChildren(); starters().then(window.RM.refreshHome); }); // closed early: Practice still has questions
 
   // Opens where they stopped last time. After setup is done, it starts at the beginning.
   window.Guide = { refresh() { if (dlg.open && step === STEPS.length - 1) render(); else if (dlg.open) modelLine(); },
-    open(at) { step = Number.isInteger(at) ? at : Math.max(0, STEPS.findIndex((x) => x.id === window.RM.S?.guideStep)); if (!dlg.open) dlg.showModal(); render(); } };
+    open(at) { step = Number.isInteger(at) ? at : typeof at === 'string' ? Math.max(0, STEPS.findIndex((x) => x.id === at)) : Math.max(0, STEPS.findIndex((x) => x.id === window.RM.S?.guideStep)); if (!dlg.open) dlg.showModal(); render(); } };
 
   // The privacy notice comes first, once. Esc can't skip it: closing the window is the way to say no.
   const NOTICE = '2026-12';

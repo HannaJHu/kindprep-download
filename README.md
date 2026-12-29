@@ -8,15 +8,23 @@ Kindprep is a Windows app that helps you get ready for interviews and feel calm 
 
 ## Download
 
+For Windows 10 or 11 laptops. It does not work on a Mac, Chromebook or phone.
+
 **[Download Kindprep Beta for Windows](https://github.com/HannaJHu/kindprep-download/releases/latest/download/Kindprep-Setup.exe)**
 
-You need Windows 10 or 11.
-
-1. Open the file you downloaded.
-2. Windows may say "Windows protected your PC". This shows because the app is new and not signed yet. Click **More info**, then **Run anyway**. Only do this if you got the file from this page.
+1. Click the download link. If your browser says the file is not common, click the three dots next to it, then **Keep**, then **Keep anyway**.
+2. Open the file. If a blue box says Windows protected your PC, click **More info**, then **Run anyway**. This shows because Windows does not know this new app yet. Only do this if you got the file from this page.
 3. Kindprep opens and walks you through setup. It takes 5 to 10 minutes. Later, type **Kindprep Beta** in Windows search to open it.
 
 New versions install by themselves when you close the app.
+
+## Try this first
+
+1. Finish the setup guide.
+2. Open **Practice out loud** and answer one question.
+3. Read the one thing to fix, and try again.
+
+For a practice call you need another person, like a friend on Zoom.
 
 ## What you need
 
@@ -33,14 +41,6 @@ Kindprep has no server and no accounts. Your calls and notes stay on your laptop
 ## Use it fairly
 
 Tell everyone on a call before you use Kindprep, and only go on if they agree. In some places, such as California, that is the law. Many employers and schools do not allow live AI help. If you are not sure, only use it to practice.
-
-## Try this first
-
-1. Finish the setup guide.
-2. Open **Practice out loud** and answer one question.
-3. Read the one thing to fix, and try again.
-
-For a practice call you need another person, like a friend on Zoom.
 
 ## Tell us how it went
 

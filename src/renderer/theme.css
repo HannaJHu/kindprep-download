@@ -2315,3 +2315,15 @@ dialog#privacyDlg > h2, dialog#careDlg > h2 { font: 400 22px/1.25 var(--serif); 
 #cloudRow[hidden], #cloudRow [hidden] { display: none; }
 #cloudHome[hidden] { display: none; }
 #oldWorkRow { flex-wrap: wrap; }
+
+/* Share my stats */
+.sharecard { display: flex; align-items: center; gap: 10px; } .sharecard[hidden] { display: none; } .sharecard .grow { display: grid; gap: 2px; }
+#shareDlg { width: min(520px, 92vw); padding: 26px 28px; border: none; border-radius: 20px; background: var(--card); color: var(--text); box-shadow: 0 20px 60px rgba(40,30,10,.25); }
+#shareDlg::backdrop { background: rgba(40, 32, 20, .35); } #shareDlg h2 { margin: 0 0 6px; font-size: 20px; } #shareDlg .row { justify-content: flex-end; margin-top: 10px; }
+.sharehelp { border: 0; margin: 12px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; } .sharehelp legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+#shareDlg .sharehelp label, #shareDlg .sharequote { display: flex; flex-direction: row; align-items: center; gap: 8px; } #shareDlg input[type="radio"], #shareDlg input[type="checkbox"] { width: auto; margin: 0; } .sharequote { margin-top: 8px; }
+#shareText { margin: 12px 0 0; padding: 12px 14px; max-height: 200px; overflow: auto; white-space: pre-wrap; font: inherit; font-size: 13px; line-height: 1.6; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+#shareMsg { min-height: 1.4em; margin: 8px 0 0; }
+.keyget { margin-right: 10px; align-self: flex-start; justify-self: start; text-align: left; } .nothing { display: grid; gap: 12px; justify-items: start; }
+.askcalls[hidden], .calllisthead[hidden], #ivTypeBox[hidden] { display: none; } #ivTypeBox { display: grid; gap: 10px; margin-top: 12px; }
+input[type=checkbox]:focus-visible, input[type=radio]:focus-visible, input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -180,7 +180,7 @@
     $('ivQPics').innerHTML = pics.map((p) => `<button class="qpicopen" data-piczoom="${esc(p.file)}" title="Show the full picture" aria-label="Show the full picture"><img data-pic="${esc(p.file)}" alt="Picture for this question" loading="lazy" decoding="async"></button>`).join('');
     $('ivQPics').querySelectorAll('[data-piczoom]').forEach((b) => b.addEventListener('click', () => window.Vision && window.Vision.zoomFile(b.dataset.piczoom)));
     if (window.Vision) $('ivQPics').querySelectorAll('img[data-pic]').forEach((img) => window.Vision.showPicture(img, img.dataset.pic));
-    $('ivQMeta').textContent = q ? `${TYPE_NAMES[q.type] || q.type} · aim for ${fmt(target(q)[0])} to ${fmt(target(q)[1])}${q.answer?.approved ? ' · you kept an answer for this' : q.draft?.fromCall ? ' · has what you said in a call (not checked yet)' : q.draft ? ' · has a sample answer' : ''}` : '';
+    $('ivQMeta').textContent = q ? `${typeof PRACTICED === 'number' && !PRACTICED && !q.attempts.length ? "Click Start answering and talk for about a minute. Then click Stop. You get one thing to fix." : `Try to talk for ${fmt(target(q)[0])} to ${fmt(target(q)[1])}`}${q.answer?.approved ? ' · you kept an answer for this' : q.draft?.fromCall ? ' · has what you said in a call (not checked yet)' : q.draft ? ' · has a sample answer' : ''}` : '';
     $('ivRec').disabled = !q; $('ivPoints').disabled = !q;
     $('ivPointsBox').hidden = true; $('ivPointsBox').innerHTML = '';
     // Your own kept answer, so practice starts from what you wrote. Closed, so you can try without looking first.
@@ -193,7 +193,7 @@
   // Talking points before you answer: a few cue words, in order.
   $('ivPoints').addEventListener('click', async () => {
     const q = question(); if (!q) return;
-    $('ivPointsBox').hidden = false; $('ivPointsBox').innerHTML = '<span class="muted">Thinking of talking points...</span>';
+    $('ivPointsBox').hidden = false; $('ivPointsBox').innerHTML = '<span class="muted">Thinking of ideas...</span>';
     const r = await api.iv.points(pset, q.id);
     if (!r.ok) { $('ivPointsBox').hidden = true; warn(r.error); return; }
     $('ivPointsBox').innerHTML = `<ol>${r.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>${r.number ? `<p class="small">Key number: <b>${esc(r.number)}</b></p>` : ''}<p class="muted small">Glance at these, then answer in your own words.</p>`;
@@ -258,8 +258,12 @@
       $('ivLive').textContent = "I didn't hear much. Check that the Mic bar moves when you talk. If it doesn't, pick your mic in Windows sound settings.";
       return;
     }
+    await feedback(q, setId, text, seconds, myNav);
+  });
+  // The AI looks at one answer, spoken or typed.
+  async function feedback(q, setId, text, seconds, myNav, typed = false) {
     $('ivLive').textContent = 'Coaching your answer...';
-    let r = await api.iv.grade(setId, q.id, text, seconds);
+    let r = await api.iv.grade(setId, q.id, text, seconds, typed);
     // The AI was busy: her words stay on the page, with a button to ask again.
     while (!r.ok && nav === myNav) {
       warn(r.error);
@@ -267,15 +271,25 @@
       await new Promise((go) => { $('ivAgain').addEventListener('click', go); waitAgain = go; });
       waitAgain = null; if (nav !== myNav || recording || starting) return;
       warn(''); $('ivLive').textContent = 'Coaching your answer...';
-      r = await api.iv.grade(setId, q.id, text, seconds);
+      r = await api.iv.grade(setId, q.id, text, seconds, typed);
     }
     if (nav !== myNav) { if (r.ok) render(r.state); return; } // she moved on: the try is saved, its feedback is not shown over another question
     $('ivLive').textContent = '';
     if (!r.ok) { warn(r.error); return; }
     ST = r.state; showResult(q, setId, text, seconds, r.result);
     render();
-    if ($('ivDrill').checked) startDrill(q, setId, text); // Follow-up drill: the AI digs into this answer
+    if ($('ivDrill').checked && !r.result.quick) startDrill(q, setId, text); // Follow-up drill: the AI digs into this answer
     $('ivResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return true;
+  }
+  // Type it instead: practice works before the speech download, or in a quiet library.
+  const typeBox = (on) => { $('ivTypeBox').hidden = !on; $('ivTypeGo').setAttribute('aria-expanded', String(on)); if (on) $('ivType').focus(); };
+  $('ivTypeGo').addEventListener('click', () => typeBox($('ivTypeBox').hidden));
+  $('ivTypeSend').addEventListener('click', async () => {
+    const q = question(); const text = $('ivType').value.trim(); if (!q || recording || starting) return;
+    if (text.split(/\s+/).length < 4) { $('ivLive').textContent = 'Write a sentence or two first.'; $('ivType').focus(); return; }
+    waitAgain?.(); cancelTake(); hideDrill(); $('ivTypeSend').disabled = true; $('ivResult').innerHTML = ''; const myNav = nav;
+    try { if (await feedback(q, pset, text, Math.round(text.split(/\s+/).length / 2.5), myNav, true)) { $('ivType').value = ''; typeBox(false); } } finally { $('ivTypeSend').disabled = false; } // the words stay until there is feedback
   });
   api.onVoice((v) => {
     if (drillRec) { if (v.error) warn(`Speech-to-text: ${v.error}`); else if (v.text) $('ivDrillLive').textContent = v.text; return; }
@@ -315,7 +329,8 @@
         <button id="ivNext2" class="ghost">Next question</button>
       </div>
       ${r.followUp && !$('ivDrill').checked ? `<p class="muted small">Follow-up: ${esc(r.followUp)}</p>` : ''}
-      <p class="muted small">Coached by ${esc(r.model || 'AI')}.</p></div>`;
+      ${r.quick ? '<p class="muted small">This is a simple check on your laptop, with no AI. With a free AI key, you also get a stronger version of your own answer.</p><button type="button" id="ivGetKey" class="ghost">Get my free key</button>' : `<p class="muted small">Coached by ${esc(r.model || 'AI')}.</p>`}</div>`;
+    $('ivGetKey')?.addEventListener('click', () => window.Guide.open('ai'));
     $('ivRetry').addEventListener('click', () => { $('ivResult').innerHTML = ''; currentQ = q.id; showQuestion(); $('ivRec').click(); });
     $('ivNext2').addEventListener('click', () => $('ivNext').click());
     if ($('ivSeeLearned')) $('ivSeeLearned').addEventListener('click', (e) => { e.preventDefault(); go('learned'); });

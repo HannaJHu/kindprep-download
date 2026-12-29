@@ -64,6 +64,8 @@ const DEFAULTS = {
   theme: 'light',                 // 'light' | 'dark'
   guideStep: '',                   // the setup step they stopped at
   tourDone: false,                 // the spotlight tour was played or skipped
+  shareAsked: false,
+  uiZoom: 0, // how big the main window is drawn (Ctrl and + or -)               // the Share my stats card on Home was answered
   newsSeen: '',                    // the last version whose What's new was shown
   setupDone: false,                // the setup guide was finished or skipped
   triggerRightCtrl: true,     // tap Right Ctrl alone (needs uiohook-napi)

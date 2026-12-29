@@ -104,11 +104,12 @@
           </div>
         </div>
         <div class="card brief" id="homeBrief" hidden></div>
+        <div class="card sharecard" id="shareCard" hidden><span class="grow"><b>Is Kindprep helping you?</b><span class="muted small">Send your friend a few numbers, like how many answers you practiced. You see everything first.</span></span><button id="shareNo" class="ghost" type="button">No thanks</button><button id="shareYes" class="primary" type="button">See my stats</button></div>
 
         <div class="card" id="setupCard">
           <div class="cardhead"><h2 id="setupTitle" style="margin:0">Your setup</h2><span class="grow"></span><button id="setupHide" class="ghost small" hidden>Hide this</button></div>
-          <div id="oldWorkRow" class="step" hidden><span class="icon">↺</span><span class="grow"><b>Used Kindprep before?</b><span class="muted small">Get your interviews, answers and facts back from a saved copy.</span></span><button id="cloudHome" class="ghost" hidden>Sign in with Google</button><button id="oldWorkHome" class="primary">Find my old work</button></div>
           <div id="readiness" class="steps"></div>
+          <div id="oldWorkRow" class="step" hidden><span class="icon">↺</span><span class="grow"><b>Used Kindprep before?</b><span class="muted small">Get your interviews, answers and facts back from a saved copy.</span></span><button id="cloudHome" class="ghost" hidden>Sign in with Google</button><button id="oldWorkHome" class="ghost">Find my old work</button></div>
         </div>
       </div>
     </div>
@@ -187,14 +188,16 @@
             <button id="ivRec" class="primary big">Start answering</button>
             <span id="ivTimer" class="timer">0:00</span>
             <button id="ivNext" class="ghost">Next question</button>
-            <button id="ivPoints" class="ghost">Give me talking points</button>
+            <button id="ivPoints" class="ghost">Give me ideas to say</button>
           </div>
+          <button id="ivTypeGo" class="linkbtn small" type="button" aria-expanded="false" aria-controls="ivTypeBox">Type my answer instead</button>
+          <div id="ivTypeBox" hidden><label>Type what you would say<textarea id="ivType" rows="5" maxlength="6000"></textarea></label><div class="row"><button id="ivTypeSend" class="primary" type="button">Get feedback</button><span class="muted small">No mic or download needed.</span></div></div>
           <div id="ivPointsBox" class="points" hidden></div>
           <details id="ivMine" class="mine" hidden><summary>Peek at my answer</summary><div id="ivMineBody"></div></details>
           <div class="row"><span class="meter micmeter" title="How loud your mic is. It moves when you talk."><i>Mic level</i><b id="ivMeter"></b></span><span id="ivLive" class="muted small"></span></div>
           <div class="drillopt">
-            <label class="check"><input type="checkbox" id="ivDrill" class="switch" role="switch"> Follow-up drill</label>
-            <p class="muted small">After each answer, the AI asks a follow-up like a real interviewer.</p>
+            <label class="check"><input type="checkbox" id="ivDrill" class="switch" role="switch"> Ask me a follow-up after each answer</label>
+            <p class="muted small">The AI asks one more question, like a real interviewer.</p>
           </div>
           </div>
         </div>
@@ -622,22 +625,23 @@
         <h2 class="sethead">Keys</h2>
         <p class="setlead">You need one AI key. Groq is free to start. Claude writes the best answers. Keys stay locked on this laptop, and you pay each company yourself.</p>
         <p class="muted small">To hear calls, add a Deepgram key or <button type="button" id="keysLocal" class="linkbtn small">use the free one on this laptop</button>. Questions about pictures need Claude, Gemini or ChatGPT.</p>
+        <p class="small">New to keys? <button type="button" id="keysGuide" class="linkbtn small">Show me how, step by step</button></p>
         <div class="setgroup">
           <label class="setrow">
-            <span class="setinfo"><b><i data-logo="groq"></i> Groq key (free)</b><span id="kQ" class="muted"></span><button type="button" class="linkbtn small keydel" data-keydel="groq" data-hold="Hold to remove" hidden>Remove key</button></span>
+            <span class="setinfo"><b><i data-logo="groq"></i> Groq key (free)</b><span id="kQ" class="muted"></span><button type="button" class="linkbtn small keyget" data-link="https://console.groq.com/keys">Get a free Groq key</button><button type="button" class="linkbtn small keydel" data-keydel="groq" data-hold="Hold to remove" hidden>Remove key</button></span>
             <span class="setctl wide"><input id="keyGroq" type="password" placeholder="gsk_..."></span>
           </label>
           <label class="setrow">
-            <span class="setinfo"><b><i data-logo="claude"></i> Claude API key</b><span id="kA" class="muted"></span><button type="button" class="linkbtn small keydel" data-keydel="anthropic" data-hold="Hold to remove" hidden>Remove key</button></span>
+            <span class="setinfo"><b><i data-logo="claude"></i> Claude API key</b><span id="kA" class="muted"></span><button type="button" class="linkbtn small keyget" data-link="https://console.anthropic.com/settings/keys">Get a Claude key</button><button type="button" class="linkbtn small keydel" data-keydel="anthropic" data-hold="Hold to remove" hidden>Remove key</button></span>
             <span class="setctl wide"><input id="keyAnthropic" type="password" placeholder="sk-ant-..."></span>
           </label>
           <label class="setrow">
-            <span class="setinfo"><b><i data-logo="deepgram"></i> Deepgram key</b><span id="kD" class="muted"></span><button type="button" class="linkbtn small keydel" data-keydel="deepgram" data-hold="Hold to remove" hidden>Remove key</button></span>
+            <span class="setinfo"><b><i data-logo="deepgram"></i> Deepgram key</b><span id="kD" class="muted"></span><button type="button" class="linkbtn small keyget" data-link="https://console.deepgram.com">Get a Deepgram key</button><button type="button" class="linkbtn small keydel" data-keydel="deepgram" data-hold="Hold to remove" hidden>Remove key</button></span>
             <span class="setctl wide"><input id="keyDeepgram" type="password" placeholder="Deepgram API key"></span>
           </label>
           <details class="setfold"><summary>More AIs (optional)</summary>
             <label class="setrow">
-              <span class="setinfo"><b><i data-logo="gemini"></i> Gemini key</b><span id="kG" class="muted"></span><button type="button" class="linkbtn small keydel" data-keydel="gemini" data-hold="Hold to remove" hidden>Remove key</button></span>
+              <span class="setinfo"><b><i data-logo="gemini"></i> Gemini key</b><span id="kG" class="muted"></span><button type="button" class="linkbtn small keyget" data-link="https://aistudio.google.com/apikey">Get a Gemini key</button><button type="button" class="linkbtn small keydel" data-keydel="gemini" data-hold="Hold to remove" hidden>Remove key</button></span>
               <span class="setctl wide"><input id="keyGemini" type="password" placeholder="Gemini API key"></span>
             </label>
             <label class="setrow">
@@ -645,7 +649,7 @@
               <span class="setctl wide"><select id="geminiKind"><option value="studio">Google AI Studio</option><option value="vertex">Google Cloud</option></select></span>
             </label>
             <label class="setrow">
-              <span class="setinfo"><b><i data-logo="openai"></i> ChatGPT (OpenAI) API key</b><span id="kO" class="muted"></span><button type="button" class="linkbtn small keydel" data-keydel="openai" data-hold="Hold to remove" hidden>Remove key</button></span>
+              <span class="setinfo"><b><i data-logo="openai"></i> ChatGPT (OpenAI) API key</b><span id="kO" class="muted"></span><button type="button" class="linkbtn small keyget" data-link="https://platform.openai.com/api-keys">Get an OpenAI key</button><button type="button" class="linkbtn small keydel" data-keydel="openai" data-hold="Hold to remove" hidden>Remove key</button></span>
               <span class="setctl wide"><input id="keyOpenai" type="password" placeholder="sk-..."></span>
             </label>
           </details>
@@ -941,6 +945,13 @@
             <div class="setctl"><button class="ghost" data-link="https://github.com/HannaJHu/kindprep-download/issues">Report it</button></div>
           </div>
         </div>
+        <h3 class="setgtitle">Share how it is going</h3>
+        <div class="setgroup">
+          <div class="setrow">
+            <div class="setinfo"><b>Share my stats</b><span>A few numbers for the friend who sent you Kindprep. Never your words, answers, calls or keys. You see it all first, and you send it yourself.</span></div>
+            <div class="setctl"><button id="shareOpen" class="ghost" type="button">See my stats</button></div>
+          </div>
+        </div>
         <h3 class="setgtitle">Help us fix it</h3>
         <div class="setgroup" id="diagCard">
           <div class="setrow stack">
@@ -980,7 +991,7 @@
     <div class="card askcalls" id="askCard">
       <h2>Ask your calls</h2>
       <form class="row askrow" id="askCallsForm"><input id="askCallsInput" type="search" placeholder="What did the Acme recruiter say about start dates?" aria-label="Ask a question about your calls" maxlength="500"><button id="askCallsGo" data-progress class="primary" type="submit">Ask</button></form>
-      <p class="muted small" id="askCallsPrivacy">Your calls are searched on this laptop. Only the few best snippets go to your AI.</p>
+      <p class="muted small" id="askCallsPrivacy">Your calls are searched on this laptop. Only a few short parts go to your AI.</p>
       <div id="askCallsOut" class="askout" role="status" aria-live="polite" hidden></div>
     </div>
     <div class="card" id="callListView">
@@ -1046,7 +1057,7 @@
   <p>Kindprep is a test version. It can make mistakes, and it comes with no warranty.</p>
   <p><b>What leaves your laptop</b></p>
   <ul>
-    <li>During a call, the sound of <b>both sides</b> goes to Deepgram. You can pick free speech-to-text on your laptop instead.</li>
+    <li>If you pick the free hearing, sound stays on this laptop. If you pick Deepgram, the sound of <b>both sides</b> of a call goes to Deepgram.</li>
     <li>The words, your facts, resume and notes go to the AI companies you add keys for.</li>
     <li>Answer about screen sends one picture of your screen when you use it.</li>
     <li>With a free Gemini key, Google may use what you send, and people may read it.</li>
@@ -1071,6 +1082,18 @@
   <h2 id="newsTitle">What's new in Kindprep</h2>
   <ul id="newsList"></ul>
   <div class="row"><button id="newsClose" class="ghost" type="button">Got it</button><button id="newsGo" class="primary" type="button">Show me</button></div>
+</dialog>
+
+<dialog id="shareDlg" aria-labelledby="shareTitle">
+  <h2 id="shareTitle">Share my stats</h2>
+  <p>This is everything your friend will see. The app does not send it. You copy it, then paste it in a text.</p>
+  <fieldset class="sharehelp"><legend>Has Kindprep helped you?</legend>
+    <label><input type="radio" name="shareHelp" value="lot"> Yes, a lot</label><label><input type="radio" name="shareHelp" value="little"> A little</label><label><input type="radio" name="shareHelp" value="no"> Not yet</label></fieldset>
+  <label>What should change? <span class="muted">(optional)</span><textarea id="shareChange" rows="2" maxlength="500"></textarea></label>
+  <label class="sharequote"><input type="checkbox" id="shareQuote"> My friend may quote what I wrote</label>
+  <pre id="shareText" tabindex="0" aria-label="What will be copied"></pre>
+  <p id="shareMsg" class="ok-msg" role="status"></p>
+  <div class="row"><button id="shareClose" class="ghost" type="button">Close</button><button id="shareCopy" class="primary" type="button">Copy my stats</button></div>
 </dialog>
 
 <dialog id="cloudDlg" aria-labelledby="cloudTitle">
@@ -1113,5 +1136,6 @@
 <script src="vision.js"></script>
 <script src="whatsnew.js"></script>
 <script src="news.js"></script>
+<script src="share.js"></script>
 </body>
 </html>

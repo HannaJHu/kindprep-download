@@ -141,6 +141,13 @@ function plainFollowUp(lines, i, W) {
 // Notes for her eyes only, inside a question: "Options list, for you to read, not to say".
 const NOTES_MARK = /\b(?:for you to read|not to say|not for saying|notes? (?:for|to) (?:you|yourself|me)|reminders? for (?:you|me)|don'?t say (?:this|these))\b/i;
 
+// The last words of a long question can land at the start of its answer ("prevention? [Q2]"). Put them back.
+function mendWrap(text, answer) {
+  const m = !/[?.!”"]$/.test(text) && answer.match(/^((?:(?!\.\s)[^\n?!]){1,90}\?)[ \t]*(\[Q\d+\])?[ \t]*(?:\n+|$)/);
+  if (m) return { text: `${text} ${m[1]}`, answer: answer.slice(m[0].length).replace(/^\[Q\d+\]\s*/, '') };
+  return { text, answer: answer.replace(/^\[Q\d+\]\s*/, '') };
+}
+
 function parseQA(text) {
   const lines = readLines(text);
   const W = wrapWidth(lines);
@@ -274,10 +281,12 @@ function parseQA(text) {
   closeQuestion(); closeAsk();
 
   const out = questions.map((q) => {
-    const answer = paragraphs(q.lines, W, gaps).join('\n\n');
+    let answer = paragraphs(q.lines, W, gaps).join('\n\n');
     const followUps = q.followUps.map((x) => ({ text: x.text, who: x.who, answer: paragraphs(x.lines, W, gaps).join('\n\n'), ...(x.pictures && x.pictures.length ? { pictures: x.pictures } : {}) }));
     const notes = paragraphs(q.notes, W, gaps).join('\n\n');
-    return { num: q.num, text: q.text, ref: q.ref, section: q.section, for: q.for, answer, followUps, ...(notes ? { notes } : {}), ...(q.pictures.length ? { pictures: q.pictures } : {}) };
+    const fixed = mendWrap(q.text, answer); answer = fixed.answer;
+    for (const x of followUps) Object.assign(x, mendWrap(x.text, x.answer));
+    return { num: q.num, text: fixed.text, ref: q.ref, section: q.section, for: q.for, answer, followUps, ...(notes ? { notes } : {}), ...(q.pictures.length ? { pictures: q.pictures } : {}) };
   }).filter((q) => q.text.length >= 6);
   return { questions: out, askThem, skipped };
 }
@@ -320,4 +329,4 @@ function importSummary(parsed) {
   return { questions: q, answers: a, followUps: f, ask: parsed.askThem.length };
 }
 
-module.exports = { PICTURE, parseQA, pasteLooksLikeQA, importSummary, cuesFrom, readLines, wrapWidth, paragraphs, sectionFor };
+module.exports = { PICTURE, mendWrap, parseQA, pasteLooksLikeQA, importSummary, cuesFrom, readLines, wrapWidth, paragraphs, sectionFor };

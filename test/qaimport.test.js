@@ -241,3 +241,20 @@ test('pasted questions are labelled as yours, and a long run of spaces is quick'
   assert.ok(qs.length && qs.every((x) => x.source === 'mine'));
   const t0 = Date.now(); parseQA(`${' '.repeat(100000)}x\n1. Why SpaceX?`); assert.ok(Date.now() - t0 < 500);
 });
+
+test('the end of a wrapped question goes back to the question', () => {
+  const { mendWrap } = require('../src/main/qaimport');
+  assert.deepEqual(mendWrap('How would you test a part for infection', 'prevention? [Q2]\n\nI would start with the plan.'), { text: 'How would you test a part for infection prevention?', answer: 'I would start with the plan.' });
+  assert.deepEqual(mendWrap('What is RF?', 'Why does it matter? It carries power.'), { text: 'What is RF?', answer: 'Why does it matter? It carries power.' });
+  assert.deepEqual(mendWrap('Tell me about yourself', 'I study nursing. Want more?'), { text: 'Tell me about yourself', answer: 'I study nursing. Want more?' });
+});
+
+// A file that asks for a missing file would stop the app from opening.
+test('every file the app loads is there', () => {
+  const fs = require('node:fs'); const path = require('node:path'); const root = path.join(__dirname, '../src');
+  for (const f of fs.readdirSync(path.join(root, 'main')).filter((x) => x.endsWith('.js'))) {
+    for (const [, r] of fs.readFileSync(path.join(root, 'main', f), 'utf8').matchAll(/require\('(\.[^']+)'\)/g)) assert.doesNotThrow(() => require.resolve(path.join(root, 'main', r)), `${f} needs ${r}`);
+  }
+  const html = fs.readFileSync(path.join(root, 'renderer/panel.html'), 'utf8');
+  for (const [, r] of html.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^":#]+)"/g)) assert.ok(fs.existsSync(path.join(root, 'renderer', r)), `panel.html needs ${r}`);
+});

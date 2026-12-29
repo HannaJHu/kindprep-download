@@ -7,6 +7,7 @@ const { userDataDir } = require('./migrate-user-data');
 const wipe = require('./wipe');
 const restore = require('./restore');
 const { Cloud } = require('./cloud');
+const share = require('./share');
 // The installed app only ever talks to the real services: a computer-wide setting for another AI tool must not send her
 // keys and words to a different server.
 if (app.isPackaged) for (const k of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_BASE_URL', 'GEMINI_BASE_URL', 'GROQ_BASE_URL', 'DEEPGRAM_URL']) delete process.env[k];
@@ -87,6 +88,15 @@ function createWindows() {
   panel = new BrowserWindow({ width: 1000, height: 760, title: 'Kindprep Beta', backgroundColor: '#0f1115',
     icon: path.join(__dirname, '../../build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), webPreferences });
   panel.removeMenu();
+  // Ctrl and + makes everything bigger, Ctrl and - smaller, Ctrl and 0 goes back. It is remembered.
+  const zoomTo = (z) => { if (panel && !panel.isDestroyed()) panel.webContents.setZoomLevel(z); };
+  panel.webContents.on('did-finish-load', () => zoomTo(Number(settings.uiZoom) || 0));
+  panel.webContents.on('before-input-event', (e, k) => {
+    if (k.type !== 'keyDown' || !(k.control || k.meta) || k.alt || !['=', '+', '-', '_', '0'].includes(k.key)) return;
+    e.preventDefault(); const now = Number(settings.uiZoom) || 0;
+    const z = k.key === '0' ? 0 : Math.max(-2, Math.min(4, now + (k.key === '-' || k.key === '_' ? -0.5 : 0.5)));
+    settings = store.saveSettings({ uiZoom: z }); zoomTo(z);
+  });
   panel.loadFile(path.join(__dirname, '../renderer/panel.html'));
 
   // The captions and the button: two small windows made now (hidden), so they show instantly when a call starts.
@@ -1855,12 +1865,13 @@ function setupIPC() {
     if (!String(full || '').trim()) throw new Error('Write the full answer first.');
     return await interviewAI.keyPoints({ ...prepModels(), question: q, full: String(full) });
   }));
-  ipcMain.handle('iv:grade', wrap(async (_e, ivId, qId, transcript, seconds) => {
+  ipcMain.handle('iv:grade', wrap(async (_e, ivId, qId, transcript, seconds, typed) => {
     const iv = interviews.get(ivId); const q = interviews.question(ivId, qId); if (!q) throw new Error('That question was removed.');
     care.check(transcript);
     const prev = (q.attempts || [])[q.attempts.length - 1] || null;
-    const r = await interviewAI.grade({ ...prepModels(), settings: aiSettings(), interview: withAttach(iv), question: q, transcript, seconds, persona: settings.practicePersona || '' });
     const fillerCount = (() => { const c = new WordCounter(settings.fillerWords); c.add(transcript); return Object.values(c.snapshot().filler || {}).reduce((a, b) => a + (Number(b) || 0), 0); })();
+    const pm = prepModels(); // no key yet: a simple check on this laptop
+    const r = !pm.models.length ? interviewAI.quickCheck({ question: q, transcript, seconds, fillers: fillerCount, typed: typed === true }) : await interviewAI.grade({ ...pm, settings: aiSettings(), interview: withAttach(iv), question: q, transcript, seconds, typed: typed === true, persona: settings.practicePersona || '' });
     interviews.addAttempt(ivId, qId, { transcript, seconds, beats: r.beats, fix: r.fix, scores: r.scores || null, fillers: fillerCount });
     // What you fixed since your last try at this question: shown as small pills.
     const hits = (b) => (b || []).filter((x) => x.hit).length;
@@ -2382,6 +2393,12 @@ If the snippets don't answer the question, say so plainly and say what they do m
   // Timings from the windows (mic, system audio, first sound). Only step names and numbers are kept.
   ipcMain.on('perf:log', (_e, event, data) => { if (typeof event === 'string') perf.log(`ui.${event}`, data); });
   // Settings, Advanced, Help us fix it: a short report she can paste to us. No transcripts, keys or notes.
+  // Share my stats: made here on a click, copied on a click, never sent.
+  ipcMain.handle('share:stats', (_e, said, copy) => {
+    const list = share.build({ version: require('../../package.json').version, interviews: interviews.data, calls: stats.readCalls(path.join(app.getPath('userData'), 'calls')), settings,
+      keys: Object.fromEntries(['groq', 'anthropic', 'gemini', 'openai'].map((k) => [k, store.hasKey(k)])), errors: perf.tail(400).filter((l) => / app\.error /.test(l)).length });
+    const t = share.text(list, said || {}); if (copy === true) clipboard.writeText(t); return t;
+  });
   ipcMain.handle('diag:copy', () => { const text = diagnostics(); clipboard.writeText(text); return text; });
 }
 

@@ -63,9 +63,10 @@ function summary({ interviews, callsDir, fillerWords = [], today }) {
     fillersPer100: totalWords ? Math.round((fillers / totalWords) * 1000) / 10 : 0,
     streak: streak(days.filter(Boolean), today),
     practiceTries: activity.filter((a) => a.kind === 'practice').length,
+    callCount: activity.filter((a) => a.kind === 'call').length,
     answersKept: kept,
     recent: activity.slice(0, 8),
   };
 }
 
-module.exports = { summary, streak };
+module.exports = { summary, streak, readCalls };

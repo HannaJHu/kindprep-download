@@ -247,7 +247,7 @@ function showTab(name) {
   $('pageTabs').hidden = !groupPages.length;
   const desc = DESC[pg.group || name] || ''; $('pageDesc').textContent = desc; $('pageDesc').hidden = !desc;
   // A one-time message (like a failed download) ends when she goes to another page. What is missing for setup stays.
-  if (moved && warnMsg && warnMsg !== warnSetup && !document.body.classList.contains('incall')) warn(warnSetup, warnSetup ? 'settings' : '');
+  if (moved && warnMsg && warnMsg !== warnSetup && !document.body.classList.contains('incall')) warn(warnSetup, warnSetupGo);
   else if (warnGo) warn(warnMsg, warnGo, warnForce); // the setup banner hides on Settings itself
   if (name !== 'practice' && window.IV && window.IV.leavePractice) window.IV.leavePractice(); // no mic left on in the background
   if (pg.sub && window.IV) window.IV.sub(pg.sub);
@@ -260,16 +260,20 @@ function showTab(name) {
 }
 
 // The banner at the top. Setup problems get a button that goes to Settings; it hides while you're on Settings.
-let warnMsg = ''; let warnGo = ''; let warnForce = false; let warnSetup = '';
+let warnMsg = ''; let warnGo = ''; let warnForce = false; let warnSetup = ''; let warnSetupGo = '';
+const SETUP_GO = { settings: 'Go to Settings', aikey: 'Get my free key', download: 'Download' }; // what the button in the message bar says
+const canHear = () => Boolean(MODEL.ready || (S && S.sttEngine === 'deepgram' && KEYS.deepgram));
 function warn(msg, go = '', force = false) { // force: show it on Settings too (she was just sent there because of it)
   if (!go && /in Settings/.test(msg || '')) go = 'settings'; // every "in Settings" message gets the button
   warnMsg = msg || ''; warnGo = go;
-  const onSettings = !force && page === 'settings' && go === 'settings'; warnForce = force;
+  const onSettings = !force && page === 'settings' && Boolean(SETUP_GO[go]); warnForce = force;
   // On Home, the setup checklist already says what is missing: no second yellow note about it.
-  const setupShown = page === 'home' && go === 'settings' && $('setupCard') && !$('setupCard').hidden;
+  const setupShown = page === 'home' && SETUP_GO[go] && $('setupCard') && !$('setupCard').hidden;
   $('warn').hidden = !warnMsg || onSettings || setupShown;
-  $('warn').innerHTML = warnMsg ? `<span>${esc(warnMsg)}</span>${go && !force ? '<button class="ghost small" id="warnGo">Go to Settings</button>' : ''}` : '';
+  $('warn').innerHTML = warnMsg ? `<span>${esc(warnMsg)}</span>${go && !force ? `<button class="ghost small" id="warnGo">${SETUP_GO[go] || SETUP_GO.settings}</button>` : ''}` : '';
   if (go && $('warnGo')) $('warnGo').addEventListener('click', () => { // open the right part of Settings
+    if (go === 'aikey') { window.Guide.open('ai'); return; }
+    if (go === 'download') { getModel(); return; }
     const m = warnMsg; showTab(go);
     if (go === 'settings') { if (/can't hear|speech model|speech download|speech-to-text/i.test(m)) setSection('calls'); else if (/key/i.test(m)) setSection('keys'); }
   });
@@ -550,9 +554,11 @@ async function refreshKeys() {
   document.querySelectorAll('[data-keydel]').forEach((b) => { b.hidden = !k[b.dataset.keydel]; });
   if (S && Object.keys(CATALOG).length) renderArenaPicks();
   refreshHome();
-  const needDg = S && S.sttEngine === 'deepgram' && !k.deepgram;
-  warnSetup = !anyKey ? 'Add an AI key in Settings to start. Groq is free.' : needDg ? 'Kindprep can\'t hear calls yet. Add a Deepgram key, or use the free one on this laptop, in Settings.' : '';
-  warn(warnSetup, 'settings');
+  const deaf = S && !canHear() && (S.sttEngine === 'deepgram' || MODEL.known);
+  [warnSetup, warnSetupGo] = !anyKey ? ['Kindprep needs a free AI key first. It takes about 2 minutes.', 'aikey']
+    : deaf && MODEL.busy ? ['Getting ready to hear you. Keep Kindprep open until the speech download ends.', '']
+      : deaf ? ["Kindprep can't hear you yet. Get the free download. It is 310 MB, one time.", 'download'] : ['', ''];
+  warn(warnSetup, warnSetupGo);
 }
 // Save keys: on when a key box has something in it. The boxes empty after saving (keys are never shown again).
 document.querySelectorAll('[data-keydel]').forEach((b) => b.addEventListener('click', async (e) => {
@@ -927,7 +933,7 @@ api.onStatus((st) => {
   if (st.saveStuck) warn('Your last change is not saved yet. Another program is holding the file. Kindprep keeps trying. Leave it open.');
   if (st.keyHeard) { $('trigNotes').textContent = `Your answer key works. Heard it at ${new Date(st.keyHeard).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}.${inCall ? '' : ' Start a call to get answers.'}`; if (!inCall) warn('Your answer key works. Start a call first to get answers.'); return; }
   if (st.triggers) $('trigNotes').textContent = st.triggers.length ? st.triggers.join('. ') : (st.hasHook ? 'Your shortcut keys work.' : '');
-  if (st.model) { const was = MODEL.pct; MODEL.pct = st.model.stage === 'download' ? st.model.pct : 99; if (MODEL.busy && was !== MODEL.pct && page === 'home') refreshHome(); }
+  if (st.model) { const was = MODEL.pct; MODEL.pct = st.model.stage === 'download' ? st.model.pct : 99; if (MODEL.busy && was !== MODEL.pct) { if (page === 'home') refreshHome(); if (hearNote()) $('ivLive').textContent = `Getting ready to hear you, ${MODEL.pct || 0}%. Keep Kindprep open.`; } }
   if (st.model) $('modelState').textContent = st.model.stage === 'download' ? `Downloading ${st.model.pct}%` : st.model.stage === 'unpack' ? 'Unpacking...' : 'Checking...';
   if (st.catalog) buildModelMenus(st.catalog);
   if (st.modelChanges && st.modelChanges.length) warn(`Some AI models were retired, so Kindprep switched to current ones: ${st.modelChanges.join(', ')}.`);
@@ -972,6 +978,7 @@ const localDay = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '
 function renderCallCards(focusId) {
   const term = $('callSearch').value.trim().toLowerCase();
   const minW = Number($('fWords').value) || 0; const from = $('fFrom').value; const to = $('fTo').value;
+  $('askCard').hidden = !CALLS.length; document.querySelector('.calllisthead').hidden = !CALLS.length; // no calls: no empty search boxes
   const list = CALLS.filter((c) => (!term || `${c.title} ${c.summary} ${callWhen(c.startedAt)}`.toLowerCase().includes(term))
     && ((c.kind === 'real' && $('fReal').checked) || (c.kind !== 'real' && $('fPractice').checked))
     && (c.words || 0) >= minW && (!from || localDay(c.startedAt) >= from) && (!to || localDay(c.startedAt) <= to));
@@ -980,7 +987,8 @@ function renderCallCards(focusId) {
   const groups = [['real', 'Real interviews'], ['practice', 'Practice'], ['other', 'Other calls']]
     .map(([k, name]) => [name, list.filter((c) => callGroup(c) === k)]).filter(([, l]) => l.length);
   $('callCards').innerHTML = list.length ? groups.map(([name, l]) => `<section class="callgroup"><h3>${name} <span class="muted">${l.length}</span></h3><div class="callrows">${l.map(callRow).join('')}</div></section>`).join('')
-    : `<p class="muted small">${CALLS.length ? 'No calls match that search.' : 'No calls yet. Your calls show here after they end.'}</p>`;
+    : CALLS.length ? '<p class="muted small">No calls match that search.</p>' : '<div class="nothing"><p class="muted">No calls yet. Practice first, or start a call. Each call shows here after it ends.</p><button type="button" class="ghost" id="noCallsGo">Practice out loud</button></div>';
+  $('noCallsGo')?.addEventListener('click', () => showTab('practice'));
   $('callCards').querySelectorAll('[data-call]').forEach((b) => {
     b.addEventListener('click', () => { callId = b.dataset.call; callView(true); showCall(callId); });
   });
@@ -1130,7 +1138,8 @@ async function showPast() {
       <td class="pdate">${day(r.at)}</td>
       <td>${r.calls.length ? r.calls.map((c) => `<button type="button" class="linkbtn small" data-past-call="${esc(c.id)}" title="${esc(c.title)}">${esc(new Date(c.startedAt).toLocaleDateString([], { month: 'short', day: 'numeric' }))} report</button>`).join('') : '<span class="muted small">None</span>'}</td>
       <td>${resultBadge(r.result, PAST_WORD[r.result])}${['open', 'done'].includes(r.result) && r.ivId ? `<button type="button" class="linkbtn small addres" data-past-iv="${esc(r.ivId)}">Add the result</button>` : ''}</td></tr>`).join('')}</tbody></table>`
-    : '<p class="muted">No past interviews yet. After a real interview, it shows here with how it went.</p>';
+    : '<div class="nothing"><p class="muted">No past interviews yet. After a real interview, it shows here with how it went.</p><button type="button" class="ghost" id="noPastGo">Add your first interview</button></div>';
+  $('noPastGo')?.addEventListener('click', () => { showTab('home'); $('homeNewIv').click(); });
   $('pastRows').querySelectorAll('[data-past-iv]').forEach((b) => b.addEventListener('click', async () => { await api.iv.setActive(b.dataset.pastIv); if (window.IV) await window.IV.reload(b.dataset.pastIv); showTab('questions'); }));
   $('pastRows').querySelectorAll('[data-past-call]').forEach((b) => b.addEventListener('click', async () => { callId = b.dataset.pastCall; reportLoading = true; showTab('report'); reportLoading = false; await showCalls(callId, true); }));
 }
@@ -1270,7 +1279,7 @@ api.lib.catalog().then(showCatalog);
 // ---------- free speech model ----------
 var MODEL = { ready: true, busy: false, failed: false, pct: 0 }; // var: Home may read it before this line runs
 async function modelState() {
-  const m = await api.modelStatus(); const was = MODEL.ready; MODEL.ready = m.ready; if (m.ready) MODEL.failed = false; if (was !== m.ready) refreshHome();
+  const m = await api.modelStatus(); const was = MODEL.ready; MODEL.ready = m.ready; if (m.ready) MODEL.failed = false; const fresh = !MODEL.known; MODEL.known = true; if (was !== m.ready) refreshHome(); if (fresh && S && keysLoaded) refreshKeys();
   $('modelState').textContent = m.ready ? 'Installed. Speech-to-text can run free on this laptop.' : `Not installed (one-time ${m.sizeMB} MB download).`;
   $('dlModel').hidden = m.ready; $('dlModel').textContent = S && S.sttEngine === 'local' ? 'Download free speech model' : 'Use the free one';
   $('modelState').hidden = false;
@@ -1281,10 +1290,11 @@ async function getModel() { // also used by the setup guide and Home
   if (S && S.sttEngine !== 'local') await save({ sttEngine: 'local' });
   refreshHome();
   if (warnMsg.startsWith('The speech download')) warn('');
+  refreshKeys(); // the message bar says it is getting ready
   const r = await api.downloadModel();
   MODEL.busy = false; MODEL.failed = !r.ok; $('dlModel').disabled = false; await modelState(); refreshHome(); window.Guide?.refresh();
-  if (!r.ok) { r.error = 'Check your internet and try again.'; warn('The speech download stopped. Check your internet, then try again in Settings, Calls and audio.', 'settings', page === 'settings'); }
-  else refreshKeys(); // an old message about it goes away
+  if (!r.ok) { await refreshKeys(); r.error = 'Check your internet and try again.'; warn('The speech download stopped. Check your internet, then try again in Settings, Calls and audio.', 'settings', page === 'settings'); }
+  else { await refreshKeys(); if (hearNote()) $('ivLive').textContent = '✓ Ready. Click Start answering.'; } // an old message about it goes away
   return r;
 }
 $('dlModel').addEventListener('click', getModel);
@@ -1305,8 +1315,13 @@ $('draftFacts').addEventListener('click', async () => {
 // ---------- my voice ----------
 // Record (My voice) and Start answering (Practice): the speech service and the mic start at the same time.
 // True when listening. Shows the problem and cleans up when either one fails.
+const hearNote = () => !canHear() || /^(Getting ready to hear|✓ Ready)/.test($('ivLive').textContent) ? $('ivRec').textContent === 'Start answering' && !MODEL.failed : false; // Practice shows the download only while nothing else is going on
 async function startMic(meter, label) {
   if (inCall || starting) { warn('End the call before recording a sample.'); return false; }
+  if (!canHear() && MODEL.known) {
+    if (MODEL.busy) warn(`Almost ready. The speech download is at ${MODEL.pct || 0}%. Keep Kindprep open and try again soon.`); else warn("Kindprep can't hear you yet. Get the free download. It is 310 MB, one time. Or type your answer.", 'download');
+    return false;
+  }
   const t0 = performance.now();
   const capP = Capture.start(meter, { micOnly: true, label }).then((ok) => ({ ok }), (e) => ({ ok: false, error: e }));
   const r = await api.voiceStart();
@@ -1550,12 +1565,12 @@ function readiness() {
   const status = NavStatus.readiness(S, KEYS, CATALOG, keysLoaded, MODEL.ready);
   if (!status) return [];
   return [
-    { ok: status.ai, title: 'AI key', text: status.ai ? 'The AI that writes your answers is ready.' : 'Add the key for the AI that writes answers.', tab: 'settings' },
-    { ok: status.speech, title: 'Speech-to-text', text: S.sttEngine !== 'deepgram' ? (MODEL.ready ? 'Free speech-to-text on this laptop.' : MODEL.busy ? `Downloading the free one, ${MODEL.pct || 0}%. Keep Kindprep open.` : MODEL.failed ? 'The download stopped. Check your internet, then try again.' : 'Download the free one, one time, 310 MB.') : status.speech ? 'Deepgram hears the call.' : 'Use the free one on this laptop, or add a Deepgram key.', tab: 'settings', sec: 'calls', busy: S.sttEngine === 'local' && MODEL.busy, model: S.sttEngine === 'local' },
-    { ok: status.facts, title: 'Fact sheet', text: 'Your school, jobs and results. The most important step.', tab: 'facts' },
-    { ok: status.voice, title: 'Your voice', text: `${(S.voiceSamples || []).length} of 3 sample answers recorded.`, tab: 'voice' },
+    { ok: status.ai, title: 'AI key', text: status.ai ? 'The AI that writes your answers is ready.' : 'Free, and it takes about 2 minutes. We show you each step.', tab: 'settings', guide: 'ai' },
+    { ok: status.speech, title: 'Hearing', text: S.sttEngine !== 'deepgram' ? (MODEL.ready ? 'Free speech-to-text on this laptop.' : MODEL.busy ? `Downloading the free one, ${MODEL.pct || 0}%. Keep Kindprep open.` : MODEL.failed ? 'The download stopped. Check your internet, then try again.' : 'Download the free one, one time, 310 MB.') : status.speech ? 'Deepgram hears the call.' : 'Use the free one on this laptop, or add a Deepgram key.', tab: 'settings', sec: 'calls', busy: S.sttEngine === 'local' && MODEL.busy, model: S.sttEngine === 'local' },
+    { ok: status.facts, title: 'Facts about you', text: 'Your school, jobs and results. The most important step.', tab: 'facts' },
+    { ok: PRACTICED > 0 || Object.keys(S.arenaWins || {}).length > 0, title: 'Practice one question', text: 'Answer a question out loud and get one thing to fix.', tab: 'practice', optional: true, plain: true },
+    { ok: status.voice, title: 'Your voice', text: `${(S.voiceSamples || []).length} of 3 sample answers recorded.`, tab: 'voice', optional: true },
     { ok: (CAT.chats || []).length > 0, title: 'Your Claude chats', text: (CAT.chats || []).length ? `${CAT.chats.length} chats imported.` : 'Bring in your Claude chats so answers can use your notes. Claude emails you a download link.', tab: 'library', optional: true },
-    { ok: PRACTICED > 0 || Object.keys(S.arenaWins || {}).length > 0, title: 'Practice one question', text: 'Answer a question out loud and get one thing to fix.', tab: 'practice', optional: true },
   ];
 }
 function refreshHome() {
@@ -1571,25 +1586,27 @@ function refreshHome() {
   $('setupHide').hidden = Boolean(needed);
   placeGuideButton(!needed);
   // Everything needed is done: only the optional steps that are left.
+  const firstLeft = items.find((x) => !x.ok && !x.busy); // the one teal button
   const show = needed ? items : items.filter((x) => !x.ok);
   $('readiness').innerHTML = (needed ? '' : `<p class="muted setupdone">Everything you need is set up.${show.length ? ' These are extra.' : ''}</p>`) + show.map((x, i) => `<div class="step ${x.ok ? 'ok' : x.optional ? '' : 'todo'}"><span class="icon">${x.ok ? '✓' : i + 1}</span>
-    <span class="grow"><b>${esc(x.title)}${x.optional ? ' <span class="muted small">(optional)</span>' : ''}</b><span class="muted small">${esc(x.text)}</span></span>
-    ${x.ok || x.busy ? '' : x.model ? `<button class="ghost" data-getmodel>${MODEL.failed ? 'Try again' : 'Download'}</button>` : `<button class="ghost" data-go="${x.tab}"${x.sec ? ` data-sec="${x.sec}"` : ''}>${x.tab === 'practice' ? 'Practice' : 'Set up'}</button>`}</div>`).join('');
+    <span class="grow"><b>${esc(x.title)}${x.optional && !x.plain ? ' <span class="muted small">(optional)</span>' : ''}</b><span class="muted small">${esc(x.text)}</span></span>
+    ${x.ok || x.busy ? '' : x.model ? `<button class="${x === firstLeft ? 'primary' : 'ghost'}" data-getmodel>${MODEL.failed ? 'Try again' : 'Download'}</button>` : `<button class="${x === firstLeft ? 'primary' : 'ghost'}" data-go="${x.tab}"${x.guide ? ` data-guide="${x.guide}"` : ''}${x.sec ? ` data-sec="${x.sec}"` : ''}>${x.tab === 'practice' ? 'Practice' : 'Set up'}</button>`}</div>`).join('');
   $('readiness').querySelector('[data-getmodel]')?.addEventListener('click', () => getModel());
-  $('readiness').querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.go)));
+  $('readiness').querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => (b.dataset.guide ? window.Guide.open(b.dataset.guide) : showTab(b.dataset.go))));
   const status = NavStatus.readiness(S, KEYS, CATALOG, keysLoaded, MODEL.ready);
   if (!status) return;
   NavStatus.paint($('dotKeys'), status.settings, 'Settings',
     'the answer AI and speech-to-text are ready.', 'finish setting up the answer AI and speech-to-text.');
   NavStatus.paint($('dotFacts'), status.facts, 'My facts',
     'your fact sheet has at least 200 characters.', 'add 200 characters to your fact sheet and save it.');
-  NavStatus.paint($('dotVoice'), status.voice, 'My voice',
+  NavStatus.paint($('dotVoice'), true, // extra, so no dot
+    'My voice',
     'three or more samples are saved.', 'save three voice samples.');
-  NavStatus.paint($('dotLib'), items[4].ok, 'Claude chats and folders',
+  NavStatus.paint($('dotLib'), items.find((x) => x.tab === 'library').ok, 'Claude chats and folders',
     'chats are imported.', 'no chats are imported yet.');
   // The same to-do in plain words at the top of the page the dot points to.
   $('keysTodo').hidden = status.settings; $('factsTodo').hidden = status.facts; $('voiceTodo').hidden = status.voice;
-  { const n = (S.voiceSamples || []).length; $('voiceTodoText').textContent = `To do. Record and save ${3 - Math.min(n, 3)} more ${3 - n === 1 ? 'answer' : 'answers'} below (${n} of 3 saved). The amber dot next to My voice goes away when that's done.`; }
+  { const n = (S.voiceSamples || []).length; $('voiceTodoText').textContent = `Optional. Record and save ${3 - Math.min(n, 3)} more ${3 - n === 1 ? 'answer' : 'answers'} below (${n} of 3 saved), so answers sound more like you.`; }
 }
 $('homeStart').addEventListener('click', () => $('callBtn').click());
 $('openGuide').addEventListener('click', () => { if (S && S.setupHidden) save({ setupHidden: false }); if (window.Guide) window.Guide.open(); });
@@ -1734,6 +1751,7 @@ async function refreshHomeExtras() {
   const [st, iv] = await Promise.all([api.statsSummary(), api.iv.state()]);
   PRACTICED = st.practiceTries || 0;
   renderStats(st);
+  window.Share?.home(st.practiceTries || 0, st.callCount || 0);
   // Upcoming = interviews you're still preparing. Past = ones where every question has a kept answer.
   const past = (x) => x.when && new Date(x.when) < new Date(Date.now() - 3 * 3600000);
   // Ready = the date has passed, or (no date set) every question has a kept answer. A future date is always upcoming.
@@ -1767,4 +1785,5 @@ $('homePhotoRemove').addEventListener('click', () => api.photoClear('home'));
 $('keysTodoGo').addEventListener('click', () => setSection('keys', true));
 $('themeBtn').addEventListener('click', () => save({ theme: (S && S.theme === 'dark') ? 'light' : 'dark' }));
 document.querySelectorAll('#themeSeg [data-theme-pick]').forEach((b) => b.addEventListener('click', () => save({ theme: b.dataset.themePick })));
+$('keysGuide').addEventListener('click', () => window.Guide.open('ai'));
 $('guideAgain').addEventListener('click', () => $('openGuide').click());

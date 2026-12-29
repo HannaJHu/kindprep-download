@@ -20,7 +20,7 @@ New versions install by themselves when you close the app.
 
 ## Try this first
 
-1. Finish the setup guide.
+1. Finish the setup guide. In a hurry? You can skip the AI key and still practice, with a simpler check.
 2. Open **Practice out loud** and answer one question.
 3. Read the one thing to fix, and try again.
 
@@ -32,11 +32,11 @@ For a practice call you need another person, like a friend on Zoom.
 - **Speech-to-text.** Deepgram gives new accounts $200 of free credit. You can also use the free one that runs on your laptop.
 - **Headphones**, so your mic does not pick up the other person.
 
-The setup guide has a link for each one. The free choices, Groq and the speech-to-text on your laptop, are enough to start.
+The setup guide has a link for each one. The free choices, Groq and the speech-to-text on your laptop, are enough to start. You can practice before you have a key, too.
 
 ## Your privacy
 
-Kindprep has no server and no accounts. Your calls and notes stay on your laptop, but the app sends sound and words to the AI companies you choose. Please read [the privacy page](PRIVACY.md) first.
+Kindprep has no server and no accounts. Your calls and notes stay on your laptop, but the app sends sound and words to the AI companies you choose. The app also asks if we may see a few numbers about how you use it. Nothing is sent unless you say yes. Please read [the privacy page](PRIVACY.md) and [the beta terms](TERMS.md) first. You must be 18 or older.
 
 ## Use it fairly
 
@@ -44,7 +44,7 @@ Tell everyone on a call before you use Kindprep, and only go on if they agree. I
 
 ## Tell us how it went
 
-Good or bad, it helps. [Fill in this short form](https://github.com/HannaJHu/kindprep-download/issues/new?template=story.yml). You need a free GitHub account, and what you write is public. If a friend sent you Kindprep, you can also just tell them.
+Good or bad, it helps. [Fill in this short form](https://github.com/HannaJHu/kindprep-download/issues/new?template=story.yml). You need a free GitHub account, and what you write is public. If a friend sent you Kindprep, you can also just tell them. In the app, **Settings, Help, Share my stats** makes a short list of numbers you can copy to them. You see it all first.
 
 ## Found a problem?
 

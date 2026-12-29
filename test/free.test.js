@@ -28,3 +28,10 @@ test('speech stops trying, with a clear reason, when the minutes are used up', a
   const s = http.createServer(); s.on('upgrade', (_q, sock) => { sock.end('HTTP/1.1 402 Payment Required\r\ncontent-length: 0\r\n\r\n'); }); await new Promise((r) => s.listen(0, '127.0.0.1', r)); process.env.KP_FREE_URL = `http://127.0.0.1:${s.address().port}`;
   const said = await new Promise((r) => { const d = new DeepgramStream({ apiKey: PASS, speaker: 'me', onSegment() {}, onStatus: (_s, t) => { d.close(); r(t); } }); }); assert.match(said, /free minutes are used up/); s.close(); s.closeAllConnections();
 });
+
+test('every sound line and free minutes request says it is Kindprep, or Cloudflare may block it', () => {
+  const fs = require('node:fs'); const path = require('node:path'); const src = (f) => fs.readFileSync(path.join(__dirname, '../src/main', f), 'utf8');
+  const lines = src('deepgram.js').match(/new WebSocket\(.*/g); assert.ok(lines.length >= 2);
+  for (const l of lines) assert.match(l, /'User-Agent': 'Kindprep'/);
+  assert.match(src('free.js'), /'user-agent': 'Kindprep'/);
+});

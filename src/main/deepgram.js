@@ -58,7 +58,7 @@ class DeepgramStream {
   }
 
   open() {
-    const ws = new WebSocket(`${this.url}?${this.query()}`, { headers: { Authorization: `Token ${this.apiKey}` }, handshakeTimeout: 10000 });
+    const ws = new WebSocket(`${this.url}?${this.query()}`, { headers: { Authorization: `Token ${this.apiKey}`, 'User-Agent': 'Kindprep' }, handshakeTimeout: 10000 });
     this.ws = ws;
     // Deepgram turned the connection down before it opened. The status code says why.
     ws.on('unexpected-response', (_req, res) => {
@@ -155,7 +155,7 @@ function probe({ apiKey, keyterms = [], url = free.listen(apiKey) || process.env
     const timer = setTimeout(() => end({ ok: false, why: 'slow' }), timeoutMs);
     try {
       const q = new URLSearchParams(PARAMS); for (const k of cleanKeyterms(keyterms)) q.append('keyterm', k);
-      ws = new WebSocket(`${url}?${q.toString()}`, { headers: { Authorization: `Token ${apiKey}` } });
+      ws = new WebSocket(`${url}?${q.toString()}`, { headers: { Authorization: `Token ${apiKey}`, 'User-Agent': 'Kindprep' } });
     } catch { end({ ok: false, why: 'network' }); return; }
     ws.on('unexpected-response', (_req, res) => end({ ok: false, code: res.statusCode, why: res.statusCode === 401 || res.statusCode === 403 ? 'key' : res.statusCode === 402 ? 'credit' : res.statusCode === 400 ? 'words' : 'refused' }));
     ws.on('open', () => { try { ws.send(JSON.stringify({ type: 'CloseStream' })); } catch { /* fine */ } end({ ok: true }); });

@@ -154,7 +154,8 @@ async function claude(request, env, ctx, id, ledger) {
     if (!(n > 0)) return say(400, 'That file could not be read. Try a different one.'); r.max = most(r.body, n * 1.05); if (r.max > MAX_REQUEST) return say(400, BIG.no);
   }
   const h = await ledger.hold(id, r.max); if (h.no) return say(h.no, h.why);
-  let closed = false; const close = (usd6) => { if (closed) return; closed = true; ctx.waitUntil(ledger.settle(h.k, usd6)); };
+  // Asked for up front, so the server stays awake long enough to write the cost down even when they hang up at once.
+  let closed = false; let written; ctx.waitUntil(new Promise((ok) => { written = ok; })); const close = (usd6) => { if (closed) return; closed = true; ledger.settle(h.k, usd6).then(written, written); };
   const stop = new AbortController(); let up; request.signal?.addEventListener('abort', () => stop.abort()); // they hung up: Claude stops writing
   try {
     up = await fetch(`${base}/v1/messages`, { method: 'POST', signal: stop.signal, body: JSON.stringify(r.body), headers });
@@ -180,6 +181,7 @@ async function claude(request, env, ctx, id, ledger) {
   };
   // Stopped early: what it read, plus what it had written. If it may have been thinking out of sight, the most it could be.
   const total = () => (!use ? r.max : whole ? price(model, use) : price(model, use, r.body.thinking ? wrote / 2 : r.body.max_tokens));
+  const gone = () => close(total()); if (stop.signal.aborted) gone(); else request.signal?.addEventListener('abort', gone);
   return new Response(new ReadableStream({
     async pull(c) { try { const { done, value } = await reader.read(); if (done) { close(total()); c.close(); return; } note(value); c.enqueue(value); } catch (e) { close(total()); c.error(e); } },
     cancel() { close(total()); stop.abort(); reader.cancel().catch(() => {}); },

@@ -17,8 +17,9 @@ const state = () => ({ on: Boolean(url()), have: Boolean(pass()), minutes: left 
 
 // Anything the server says is already in plain words.
 function plain(text) { const m = String(text || '').match(/"type"\s*:\s*"kindprep"\s*,\s*"message"\s*:\s*"((?:[^"\\]|\\.)*)"/); return m ? m[1].replace(/\\"/g, '"') : ''; }
+// Cloudflare turns away anything that does not say what it is, so every request (and the sound line) gives the app's name.
 async function ask(path, o = {}) {
-  const r = await fetch(url() + path, { ...o, signal: AbortSignal.timeout(8000) }); const t = await r.text();
+  const r = await fetch(url() + path, { ...o, headers: { 'user-agent': 'Kindprep', ...o.headers }, signal: AbortSignal.timeout(8000) }); const t = await r.text();
   if (!r.ok) throw Object.assign(new Error(plain(t) || 'The free minutes are not working right now. Try again soon.'), { status: r.status, plain: true });
   return JSON.parse(t);
 }

@@ -1,4 +1,5 @@
 // A call must never break in the middle: an AI that fails, hangs or stops, the speech service dropping, the limit.
+process.env.KP_STALL_MS ||= '3000'; // the real app waits 12 seconds, the test does not need to
 const Q = require('./lib'); const { check: c, ai, wait } = Q;
 Q.seed({ settings: Q.READY }); Q.giveKeys('deepgram', 'groq', 'anthropic');
 Q.start(async ({ js, until, say, sent, socks }) => {

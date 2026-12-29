@@ -123,6 +123,7 @@ contextBridge.exposeInMainWorld('rm', {
   },
   imageText: (bytes, mime) => ipcRenderer.invoke('image:text', bytes, mime),
   photoPick: (slot) => ipcRenderer.invoke('photo:pick', slot),
+  photoPaste: (slot) => ipcRenderer.invoke('photo:paste', slot),
   photoGet: (slot) => ipcRenderer.invoke('photo:get', slot),
   photoClear: (slot) => ipcRenderer.invoke('photo:clear', slot),
   codexStatus: () => ipcRenderer.invoke('codex:status'),

@@ -1362,6 +1362,14 @@ function setupIPC() {
     if (!vision.PICTURE_NAME.test(String(name || ''))) return { ok: false };
     try { return { ok: true, mime: vision.mimeOf(name), data: fs.readFileSync(path.join(picturesDir(), name)).toString('base64') }; } catch { return { ok: false, error: 'This picture is missing.' }; }
   });
+  // The picture that was just copied, if there is one.
+  const copiedPicture = async () => {
+    for (const it of await clipboard.read()) { // Electron 45: the clipboard answers later (async)
+      const t = (it.types || []).find((x) => /^image\/(png|jpeg|webp|gif)$/.test(x));
+      if (t) return { buf: Buffer.from(await (await it.getType(t)).arrayBuffer()), mime: t };
+    }
+    return {};
+  };
   // Add a picture to a question: one you pick, or the one open in Diagram practice.
   ipcMain.handle('iv:addPicture', async (_e, ivId, qId, image) => {
     try {
@@ -1369,10 +1377,7 @@ function setupIPC() {
       let buf; let mime;
       if (image && image.data) { buf = Buffer.from(String(image.data), 'base64'); mime = image.mime; }
       else if (image && image.clipboard) {
-        for (const it of await clipboard.read()) { // Electron 45: the clipboard answers later (async)
-          const t = (it.types || []).find((x) => /^image\/(png|jpeg|webp|gif)$/.test(x));
-          if (t) { buf = Buffer.from(await (await it.getType(t)).arrayBuffer()); mime = t; break; }
-        }
+        ({ buf, mime } = await copiedPicture());
         if (!buf) return { ok: false, error: 'No picture to paste. Copy a screenshot first (Windows key + Shift + S), then click Paste a picture.' };
       } else {
         const r = await dialog.showOpenDialog(panel, { title: 'Pick a picture for this question', properties: ['openFile'], filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif'] }] });
@@ -2213,12 +2218,26 @@ If the snippets don't answer the question, say so plainly and say what they do m
     if (r.canceled || !r.filePaths[0]) return { ok: false };
     const ext = path.extname(r.filePaths[0]).toLowerCase(); if (!MIME[ext] || !exts.includes(ext.slice(1))) return { ok: false, error: MOVING(slot) ? 'Pick a PNG, GIF, WEBP or JPG.' : 'Pick a JPG, PNG or WEBP photo.' };
     if (fs.statSync(r.filePaths[0]).size > 40 * 1024 * 1024) return { ok: false, error: 'That file is over 40 MB. Try a shorter clip.' };
+    usePhoto(slot, fs.readFileSync(r.filePaths[0]), ext);
+    return { ok: true };
+  });
+  // Saves the new picture first, then takes the old one away.
+  const usePhoto = (slot, bytes, ext) => {
     fs.mkdirSync(photoDir(), { recursive: true });
     const name = `${slot}-${Date.now().toString(36)}${ext}`;
-    fs.copyFileSync(r.filePaths[0], path.join(photoDir(), name));
+    fs.writeFileSync(path.join(photoDir(), name), bytes);
     const old = (settings.photos || {})[slot]; if (old) try { fs.unlinkSync(path.join(photoDir(), path.basename(old))); } catch { /* already gone */ }
     settings = store.saveSettings({ photos: { ...(settings.photos || {}), [slot]: name } }); both('settings', settings);
-    return { ok: true };
+  };
+  ipcMain.handle('photo:paste', async (_e, slot) => {
+    if (!PHOTO_SLOTS.includes(slot)) return { ok: false };
+    try {
+      const { buf, mime } = await copiedPicture();
+      if (!buf) return { ok: false, error: 'There is no picture to paste. Right-click the picture and pick Copy image (not Copy link), then click Paste.' };
+      if (buf.length < 50 || buf.length > 40 * 1024 * 1024) return { ok: false, error: 'That picture is too big or did not copy fully. Try another one.' };
+      usePhoto(slot, buf, { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' }[mime]);
+      return { ok: true };
+    } catch (e) { console.warn('Paste photo failed', e); return { ok: false, error: 'Kindprep could not paste that picture. Save it to your laptop, then click Choose a file.' }; }
   });
   ipcMain.handle('photo:get', (_e, slot) => {
     const name = (settings.photos || {})[slot]; if (!name) return null;

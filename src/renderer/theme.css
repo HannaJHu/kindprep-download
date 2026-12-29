@@ -2328,3 +2328,4 @@ dialog#privacyDlg > h2, dialog#careDlg > h2 { font: 400 22px/1.25 var(--serif); 
 .askcalls[hidden], .calllisthead[hidden], #ivTypeBox[hidden] { display: none; } #ivTypeBox { display: grid; gap: 10px; margin-top: 12px; }
 input[type=checkbox]:focus-visible, input[type=radio]:focus-visible, input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .setfoot:has(#keyTest:not(:empty)) { flex-wrap: wrap; } #keyTest:not(:empty) { flex: 1 0 100%; }
+.photosteps { margin: 6px 0 0; padding-left: 20px; } .photosteps li { margin: 3px 0; }

@@ -57,8 +57,8 @@ window.SaveBtn = SaveBtn; window.flashSaved = flashSaved;
 
 // ---------- your page photos ----------
 // Each page's banner can show your own photo. The bytes come from %APPDATA%\Kindprep Beta\photos through the main process.
-const PHOTO_SLOTS = [['celebrate', 'Celebration', 'Your own GIF or video. Plays when you move on.'], ['home', 'Home'], ['practice', 'Practice'], ['questions', 'Inside an interview'], ['stories', 'My stories'],
-  ['learned', 'What the app learned'], ['facts', 'My facts'], ['settings', 'Settings'], ['background', 'Whole app background', 'Soft and blurred.']];
+const PHOTO_SLOTS = [['home', 'Home'], ['background', 'Whole app', 'Soft and blurred'], ['practice', 'Practice'], ['questions', 'Inside an interview'], ['stories', 'My stories'],
+  ['learned', 'What the app learned'], ['facts', 'My facts'], ['settings', 'Settings'], ['celebrate', 'Celebration', 'Your own GIF or video. Plays when you move on.']];
 const photoUrls = {}; let photoKey = '';
 async function applyPhotos(photos = {}) {
   const key = JSON.stringify(photos); if (key === photoKey) return; photoKey = key;
@@ -107,11 +107,14 @@ $('squadCount').addEventListener('change', () => save({ squadCount: Number($('sq
 $('squadClear').addEventListener('click', () => save({ squadPicks: [] }));
 $('squadTry').addEventListener('click', () => window.celebrate({ title: 'Whoop whoop!', text: 'This is how your squad cheers for you.', test: true }));
 
+// A picture copied from a website (Pinterest, right-click, Copy image) or a screenshot.
+async function pastePhoto(slot) { warn(''); const r = await api.photoPaste(slot); if (!r || !r.ok) warn((r && r.error) || 'That picture could not be pasted.'); }
 function renderPhotoList(photos = {}) {
   renderSquad();
   $('photoList').innerHTML = PHOTO_SLOTS.map(([slot, name, note]) => `<div class="photorow"><span class="thumb" style="${photoUrls[slot] ? `background-image:url('${photoUrls[slot]}')` : ''}"></span>
-    <span class="grow">${esc(name)}${note ? `<span class="muted small photonote">${esc(note)}</span>` : ''}</span><button class="ghost" data-pick="${slot}">${photos[slot] ? 'Change' : 'Choose'}</button>${photos[slot] ? `<button class="ghost" data-unpick="${slot}">Remove</button>` : ''}</div>`).join('');
+    <span class="grow">${esc(name)}${note ? `<span class="muted small photonote">${esc(note)}</span>` : ''}</span><button class="ghost" data-pick="${slot}">${photos[slot] ? 'Change' : 'Choose a file'}</button>${slot === 'celebrate' ? '' : `<button class="ghost" data-pastepic="${slot}" aria-label="Paste a picture for ${esc(name)}">Paste</button>`}${photos[slot] ? `<button class="ghost" data-unpick="${slot}">Remove</button>` : ''}</div>`).join('');
   $('photoList').querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', async () => { const r = await api.photoPick(b.dataset.pick); if (r && r.error) warn(r.error); }));
+  $('photoList').querySelectorAll('[data-pastepic]').forEach((b) => b.addEventListener('click', () => pastePhoto(b.dataset.pastepic)));
   $('photoList').querySelectorAll('[data-unpick]').forEach((b) => b.addEventListener('click', () => api.photoClear(b.dataset.unpick)));
 }
 
@@ -1614,7 +1617,7 @@ $('setupHide').addEventListener('click', () => save({ setupHidden: true }).then(
 // The Setup guide button sits in the sidebar until you are set up, then moves to Settings.
 function placeGuideButton(done) {
   // Settings, Look and help always has "Open setup guide" too.
-  document.querySelector('.sidebtns').hidden = done;
+  $('openGuide').hidden = done; // only the guide button: Update ready sits next to it
 }
 $('openArena').addEventListener('click', () => showTab('arena'));
 document.querySelectorAll('#modeSeg button').forEach((b) => b.addEventListener('click', () => save({ mode: b.dataset.mode })));
@@ -1781,6 +1784,7 @@ document.querySelectorAll('#upSeg button').forEach((b) => b.addEventListener('cl
 $('homeNewIv').addEventListener('click', () => { window.IV && window.IV.startNew(); });
 // The Home banner always shows now: it holds your own photo and the Start call button (the old × is gone).
 $('homePhoto').addEventListener('click', async () => { const r = await api.photoPick('home'); if (r && r.error) warn(r.error); });
+$('homePhotoPaste').addEventListener('click', () => pastePhoto('home'));
 $('homePhotoRemove').addEventListener('click', () => api.photoClear('home'));
 $('keysTodoGo').addEventListener('click', () => setSection('keys', true));
 $('themeBtn').addEventListener('click', () => save({ theme: (S && S.theme === 'dark') ? 'light' : 'dark' }));

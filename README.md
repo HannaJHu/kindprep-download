@@ -28,6 +28,8 @@ New versions install by themselves when you close the app.
 
 For a practice call you need another person, like a friend on Zoom.
 
+Using it for sales or everyday calls? Pick that in setup, then write your products, prices and common questions in **My facts**. Tell everyone on the call first.
+
 ## What you need
 
 - **One AI key.** Groq is free to start. Claude writes the best answers and costs about 1 cent each. You pay the AI company, never Kindprep. At $2 a day the app stops using paid AIs until tomorrow, unless you change that. Groq keeps working. Gemini counts as paid, even with a free key.

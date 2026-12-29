@@ -11,6 +11,11 @@ const KNOWLEDGE_TYPES = { '.pdf': 'application/pdf', '.txt': 'text/plain', '.md'
 const DEFAULTS = {
   settingsVersion: 7,
   privacySeen: '',           // which privacy notice was agreed to, like '2026-12'
+  termsSeen: '',             // which terms were agreed to, like '2026-12'
+  dataAsked: '',             // which data question was answered. Asked again only if it changes
+  shareData: { use: false, help: false, setup: false, trouble: false }, // numbers they let Kindprep share, all off (collect.js)
+  dataId: '',                // a random code for those numbers, made only when they say yes, so they can ask to delete them
+  dataSent: null,            // what was sent last, when, and how many times that day
   earlyVersions: false,      // get new versions first, before they are sent to everyone (the maker's laptop)
   codexOn: false,            // Codex can use tools on the laptop, so new installs leave it out
   userName: '',              // your name, so speech-to-text and the AI spell it right

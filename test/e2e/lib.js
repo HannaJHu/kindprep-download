@@ -4,6 +4,7 @@ const electron = require('electron'); const { app, BrowserWindow, dialog } = ele
 const ROOT = process.env.APP_ROOT; const OUT = process.env.OUT; fs.mkdirSync(OUT, { recursive: true });
 const PKG = require(path.join(ROOT, 'package.json')); const TITLE = PKG.build.productName;
 const req = (m) => require(path.join(ROOT, 'src/main', m));
+{ const c = req('collect-config.json'); c.posthogKey = ''; c.newsUrl = ''; } // tests never send to the real place. data.js sets a pretend one
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const errors = []; const fails = []; let passes = 0;
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (ok) passes++; else fails.push(what); return ok; };
@@ -54,7 +55,7 @@ function seed({ settings, interviews, calls = {} } = {}) {
   for (const [n, c] of Object.entries(calls)) fs.writeFileSync(path.join(ud, 'calls', n), JSON.stringify(c));
 }
 // Someone who is set up already.
-const READY = { settingsVersion: 7, setupDone: true, tourDone: true, privacySeen: '2026-12', mode: 'interview-practice', userName: 'Sam Lee', field: 'nursing', factSheet: 'I like helping people. I led a food drive that fed 60 families. '.repeat(5), consentRemembered: true,
+const READY = { settingsVersion: 7, termsSeen: '2026-12', setupDone: true, tourDone: true, privacySeen: '2026-12', mode: 'interview-practice', userName: 'Sam Lee', field: 'nursing', factSheet: 'I like helping people. I led a food drive that fed 60 families. '.repeat(5), consentRemembered: true,
   sttEngine: 'deepgram', smartModel: 'claude-sonnet-5-5', fastModel: 'claude-haiku-5-5', backupModel: 'openai/gpt-oss-120b', alwaysAnswer: false, prepFollowUps: false, expandPoints: false, coachLive: false, learnFromCalls: false };
 
 function start(fn) {

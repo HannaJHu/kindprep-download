@@ -199,7 +199,9 @@
       art: () => { const S = window.RM.S || {}; const row = (ok, t, wait) => `<li class="${ok ? 'ok' : ''}">${ok ? '✓' : wait ? '…' : '○'} ${t}</li>`; return `<ul class="gcheck">${row(hasAi(), 'An AI key')}${row(canHear(), window.RM.MODEL.busy ? 'Hearing (still downloading)' : 'Hearing', window.RM.MODEL.busy)}${row((S.factSheet || '').trim().length >= 200, 'Facts about you')}</ul>`; },
       html: () => `<p class="lead">${left().length ? `${left().length === 1 ? 'One thing is' : left().length === 2 ? 'Two things are' : 'Three things are'} left. Home shows you ${left().length === 1 ? 'what to do' : 'each one'}.` : 'Everything you need is ready.'}</p>
         <p>Next is a tour with 4 quick stops. It takes under a minute.</p>
-        <p class="muted small">Before a real call, tell everyone you use Kindprep and check that the rules allow it.</p>`,
+        <p class="muted small">Before a real call, tell everyone you use Kindprep and check that the rules allow it.</p>
+        <p id="gMail" hidden>Want an email when there is a big update? It's optional. We may also send a few short surveys. <button id="gMailGo" type="button" class="linkbtn">Sign up in my browser</button></p>`,
+      after: () => { const n = window.DataAsk?.news; $('gMail').hidden = !n; $('gMailGo').addEventListener('click', () => api.openLink(n)); },
       run: async () => { await finish(); window.Tour.open(); return true; },
       skipRun: () => finish(),
     },
@@ -262,24 +264,27 @@
     open(at) { step = Number.isInteger(at) ? at : typeof at === 'string' ? Math.max(0, STEPS.findIndex((x) => x.id === at)) : Math.max(0, STEPS.findIndex((x) => x.id === window.RM.S?.guideStep)); if (!dlg.open) dlg.showModal(); render(); } };
 
   // The privacy notice comes first, once. Esc can't skip it: closing the window is the way to say no.
-  const NOTICE = '2026-12';
+  const NOTICE = '2026-12'; const TERMS = '2026-12';
   const privacy = () => new Promise((done) => {
     const d = $('privacyDlg'); const ok = $('privacyOk'); const goBtn = $('privacyGo');
     ok.checked = false; goBtn.disabled = true;
     ok.addEventListener('change', () => { goBtn.disabled = !ok.checked; });
+    $('termsMore').addEventListener('click', () => api.openLink('https://github.com/HannaJHu/kindprep-download/blob/main/TERMS.md'));
     $('privacyMore').addEventListener('click', () => api.openLink('https://github.com/HannaJHu/kindprep-download/blob/main/PRIVACY.md'));
     d.addEventListener('cancel', (e) => e.preventDefault());
     d.addEventListener('close', () => { if (!agreed) d.showModal(); });
     let agreed = false;
-    goBtn.addEventListener('click', async () => { agreed = true; await window.RM.save({ privacySeen: NOTICE }); d.close(); done(); });
-    d.showModal(); ok.focus();
+    goBtn.addEventListener('click', async () => { agreed = true; await window.RM.save({ privacySeen: NOTICE, termsSeen: TERMS }); d.close(); done(); });
+    $('privacyNo').addEventListener('click', () => window.close()); // nothing is saved: it asks again next time
+    d.showModal(); $('privacyH').focus(); d.scrollTop = 0;
   });
 
   // First launch: open by itself until the guide is finished. Waits until the main screen has loaded its settings.
   const autoOpen = async (tries = 0) => {
     if (!window.RM || !window.RM.S) { if (tries < 40) setTimeout(() => autoOpen(tries + 1), 250); return; }
     const s = await api.getSettings();
-    if (!s.privacySeen) await privacy();
+    if (!s.privacySeen || s.termsSeen !== TERMS) await privacy();
+    await window.DataAsk?.first(); // only when there is somewhere to send it
     if (s.setupDone) return;
     if (await window.OldWork.offer()) return; // a saved copy is on this computer: show that instead of a new setup
     // The app was closed while the free speech download was running: carry on with it.

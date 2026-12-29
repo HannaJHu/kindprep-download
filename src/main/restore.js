@@ -52,6 +52,17 @@ async function find(places, { live = '', deep = 3, ms = 15000, max = 6000 } = {}
 
 const ask = (userData, from) => fs.writeFileSync(path.join(userData, NOTE), JSON.stringify({ from }));
 
+// An old copy never brings back an old yes to sharing numbers, or another computer's code. This computer's own answer
+// stays. With no answer here yet, Kindprep asks again.
+const DATA = ['shareData', 'dataAsked', 'dataId', 'dataSent'];
+function keepDataChoice(staged, live) {
+  const next = JSON.parse(fs.readFileSync(staged, 'utf8').replace(/^\uFEFF/, '')); let mine = {};
+  try { mine = JSON.parse(fs.readFileSync(live, 'utf8').replace(/^\uFEFF/, '')) || {}; } catch { /* none here */ }
+  if (!DATA.some((k) => Object.hasOwn(next, k) || Object.hasOwn(mine, k))) return; // nothing about sharing: leave the file exactly as it was
+  for (const k of DATA) { delete next[k]; if (Object.hasOwn(mine, k)) next[k] = mine[k]; }
+  fs.writeFileSync(staged, JSON.stringify(next, null, 2));
+}
+
 // At startup, before anything is open. Copies first; only a complete copy is swapped in. Any problem puts everything back.
 function restoreIfAsked(userData, now = new Date()) {
   const note = path.join(userData, NOTE); let from;
@@ -69,6 +80,7 @@ function restoreIfAsked(userData, now = new Date()) {
       fs.cpSync(path.join(from, x), path.join(stage, x), { recursive: true });
       if (x === 'interviews.json' || x === 'settings.json') JSON.parse(fs.readFileSync(path.join(stage, x), 'utf8').replace(/^\uFEFF/, '')); // whole, not cut off
     }
+    if (items.includes('settings.json')) keepDataChoice(path.join(stage, 'settings.json'), path.join(userData, 'settings.json'));
     fs.mkdirSync(aside, { recursive: true });
     for (const x of items) {
       const live = path.join(userData, x);

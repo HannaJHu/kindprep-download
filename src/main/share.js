@@ -3,6 +3,7 @@
 const DAY = 864e5;
 const wordsOf = (t) => (String(t || '').match(/\b[\w']+\b/g) || []).length;
 const dayOf = (iso) => { const d = new Date(iso || NaN); return Number.isNaN(+d) ? 0 : Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); }; // the day on their clock
+const STEPS = ['hello', 'you', 'ai', 'hear', 'mic', 'facts', 'try', 'done']; // the setup steps (guide.js)
 const HELP = { lot: 'Yes, a lot', little: 'A little', no: 'Not yet' };
 
 // interviews: the interviews.json data. calls: the saved call records. Gives [name, value] pairs, in order.
@@ -20,6 +21,7 @@ function build({ version, interviews, calls = [], settings = {}, keys = {}, erro
   return [
     ['Kindprep version', String(version)],
     ['Finished setup', settings.setupDone ? 'yes' : 'not yet'],
+    ['Setup stopped at', settings.setupDone ? 'done' : STEPS.includes(settings.guideStep) ? settings.guideStep : 'not started'],
     ['Practice answers', String(tries.length)],
     ['Practice calls', String(calls.length - real)],
     ['Real calls', String(real)],
@@ -28,8 +30,8 @@ function build({ version, interviews, calls = [], settings = {}, keys = {}, erro
     ['Still used it after a week', days.length ? (after(8, Infinity) ? 'yes' : 'no') : 'not used yet'],
     // Is it working? Only with enough answers for the two halves to be different ones.
     ...(tries.length >= 6 ? [['Filler words in 100, first 3 answers', String(rate(tries.slice(0, 3)))], ['Filler words in 100, last 3 answers', String(rate(tries.slice(-3)))]] : []),
-    ['AI', ai.join(', ') || 'none yet'],
-    ['Hearing', settings.sttEngine === 'local' ? 'on this laptop' : 'Deepgram'],
+    ['AI keys added', ai.join(', ') || 'none yet'],
+    ['Speech-to-text', settings.sttEngine === 'local' ? 'on this laptop' : keys.deepgram ? 'Deepgram' : 'not picked yet'],
     ['App errors lately', String(errors)],
   ];
 }

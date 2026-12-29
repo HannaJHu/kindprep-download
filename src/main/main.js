@@ -8,6 +8,7 @@ const wipe = require('./wipe');
 const restore = require('./restore');
 const { Cloud } = require('./cloud');
 const share = require('./share');
+const collect = require('./collect'); const collectConfig = require('./collect-config.json');
 // The installed app only ever talks to the real services: a computer-wide setting for another AI tool must not send her
 // keys and words to a different server.
 if (app.isPackaged) for (const k of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_BASE_URL', 'GEMINI_BASE_URL', 'GROQ_BASE_URL', 'DEEPGRAM_URL']) delete process.env[k];
@@ -199,8 +200,11 @@ const overCap = () => spending.over(); // the limit is for the whole day, not on
 const aiDone = () => overCap() && !aiKeys().groq; // at the limit, free Groq can still answer
 
 // The main window starts the mic and their audio itself, at the same time as this (see panel.js), so nothing here waits for it.
+let sending = null; // numbers on their way out (collect.js)
+const stopNumbers = () => { sending?.abort(); sending = null; };
 function startCall() {
   if (call) return { ok: true };
+  stopNumbers();
   const sw = perf.stopwatch('call.main');
   if (voice) return { ok: false, error: 'Stop the sample recording on the "My voice" tab first.' };
   const local = settings.sttEngine === 'local';
@@ -2412,10 +2416,27 @@ If the snippets don't answer the question, say so plainly and say what they do m
   // Timings from the windows (mic, system audio, first sound). Only step names and numbers are kept.
   ipcMain.on('perf:log', (_e, event, data) => { if (typeof event === 'string') perf.log(`ui.${event}`, data); });
   // Settings, Advanced, Help us fix it: a short report she can paste to us. No transcripts, keys or notes.
+  const numbers = () => share.build({ version: require('../../package.json').version, interviews: interviews.data, calls: stats.readCalls(path.join(app.getPath('userData'), 'calls')), settings,
+    keys: Object.fromEntries(['groq', 'anthropic', 'gemini', 'openai', 'deepgram'].map((k) => [k, store.hasKey(k)])), errors: perf.tail(400).filter((l) => / app\.error /.test(l)).length });
+  // Numbers they let Kindprep share (collect.js). Nothing goes out unless they turned a group on, and never during a call.
+  ipcMain.handle('data:state', () => { const list = numbers(); return { on: Boolean(collectConfig.posthogKey), news: /^https:\/\//.test(collectConfig.newsUrl) ? collectConfig.newsUrl : '', code: settings.dataId || '',
+    choices: collect.clean(settings.shareData), lines: Object.fromEntries(Object.keys(collect.GROUPS).map((k) => [k, collect.allowed(list, { [k]: true })])) }; });
+  ipcMain.handle('data:set', (_e, asked, choices) => {
+    stopNumbers(); const shareData = collect.clean(choices); const patch = { shareData, dataAsked: String(asked || '').slice(0, 20) };
+    if (collect.any(shareData) && !settings.dataId) patch.dataId = require('crypto').randomUUID();
+    settings = store.saveSettings(patch); both('settings', settings); return true;
+  });
+  const sendNumbers = async () => {
+    if (call || sending || !collectConfig.posthogKey || !settings.dataId || !collect.any(settings.shareData)) return;
+    const list = collect.allowed(numbers(), settings.shareData); const next = collect.due(settings.dataSent, list); if (!next) return;
+    settings = store.saveSettings({ dataSent: next }); const mine = sending = new AbortController(); let ok = false; // counted before it goes, so a lost reply never means an extra one
+    try { ok = await collect.send({ config: collectConfig, id: settings.dataId, list, signal: mine.signal }); } catch { /* offline, or stopped */ }
+    if (sending === mine) sending = null; if (!ok) settings = store.saveSettings({ dataSent: { ...next, last: '' } }); // tries again later
+  };
+  const every = Number(process.env.KP_DATA_MS) || 60000; setInterval(() => { sendNumbers().catch(() => {}); }, every).unref?.();
   // Share my stats: made here on a click, copied on a click, never sent.
   ipcMain.handle('share:stats', (_e, said, copy) => {
-    const list = share.build({ version: require('../../package.json').version, interviews: interviews.data, calls: stats.readCalls(path.join(app.getPath('userData'), 'calls')), settings,
-      keys: Object.fromEntries(['groq', 'anthropic', 'gemini', 'openai'].map((k) => [k, store.hasKey(k)])), errors: perf.tail(400).filter((l) => / app\.error /.test(l)).length });
+    const list = numbers();
     const t = share.text(list, said || {}); if (copy === true) clipboard.writeText(t); return t;
   });
   ipcMain.handle('diag:copy', () => { const text = diagnostics(); clipboard.writeText(text); return text; });

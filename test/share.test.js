@@ -6,7 +6,7 @@ const S = { setupDone: true, sttEngine: 'local', fillerWords: ['um', 'like'], us
 test('counts, coming back, and whether filler words went down', () => {
   const l = build({ version: '1.2.3', interviews: data([1, 1, 2, 9, 9, 9]), calls: [{ kind: 'real', startedAt: at(3) }, { kind: 'practice', startedAt: at(3) }], settings: S, keys: { groq: true }, errors: 2 });
   assert.equal(get(l, 'Practice answers'), '6'); assert.equal(get(l, 'Real calls'), '1'); assert.equal(get(l, 'Practice calls'), '1'); assert.equal(get(l, 'Days used'), '4');
-  assert.equal(get(l, 'Came back within a week'), 'yes'); assert.equal(get(l, 'Still used it after a week'), 'yes'); assert.equal(get(l, 'AI'), 'Groq');
+  assert.equal(get(l, 'Came back within a week'), 'yes'); assert.equal(get(l, 'Still used it after a week'), 'yes'); assert.equal(get(l, 'AI keys added'), 'Groq');
   assert.ok(+get(l, 'Filler words in 100, first 3 answers') > 30); assert.equal(get(l, 'Filler words in 100, last 3 answers'), '0');
 });
 test('nothing private is ever in it, whatever is saved', () => {

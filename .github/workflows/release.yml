@@ -35,6 +35,9 @@ jobs:
         run: |
           node -e "if (process.env.ID) require('fs').writeFileSync('src/main/cloud-config.json', JSON.stringify({ clientId: process.env.ID, clientSecret: process.env.SECRET || '' }))"
       - run: npx --no-install electron-builder --win --publish never
+      - name: Send one build check to PostHog, so a wrong key or address is found here
+        timeout-minutes: 2
+        run: node test/realnumbers.js
       - name: Download the free speech model for real
         timeout-minutes: 10
         run: node test/realmodel.js

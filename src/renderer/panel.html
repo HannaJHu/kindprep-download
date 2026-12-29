@@ -958,6 +958,14 @@
             <div class="setinfo"><b>Share my stats</b><span>A few numbers for the friend who sent you Kindprep. Never your words, answers, calls or keys. You see it all first, and you send it yourself.</span></div>
             <div class="setctl"><button id="shareOpen" class="ghost" type="button">See my stats</button></div>
           </div>
+          <div class="setrow" id="dataRow" hidden>
+            <div class="setinfo"><b>What Kindprep sends by itself</b><span id="dataNow" role="status"></span></div>
+            <div class="setctl"><button id="dataCode" class="ghost" type="button" hidden>Delete what was sent</button><button id="dataStop" class="ghost" type="button" hidden>Stop sharing</button><button id="dataChange" class="ghost" type="button" aria-label="Change what Kindprep sends by itself">Change</button></div>
+          </div>
+          <div class="setrow" id="newsRow" hidden>
+            <div class="setinfo"><b>Email updates</b><span>Big updates and a few short surveys. A sign-up page opens in your browser. You can stop at any time.</span></div>
+            <div class="setctl"><button id="mailGo" class="ghost" type="button">Sign up</button></div>
+          </div>
         </div>
         <h3 class="setgtitle">Help us fix it</h3>
         <div class="setgroup" id="diagCard">
@@ -1060,21 +1068,38 @@
 
 <!-- First run: what leaves the laptop. Shown once, before any key is saved. -->
 <dialog id="privacyDlg" aria-labelledby="privacyH">
-  <h2 id="privacyH">Before you use Kindprep</h2>
-  <p>Kindprep is a test version. It can make mistakes, and it comes with no warranty.</p>
-  <p><b>What leaves your laptop</b></p>
+  <h2 id="privacyH" tabindex="-1">Before you use Kindprep</h2>
+  <p>Kindprep is a free test version. It can make mistakes, and it comes with no warranty. The AI companies you pick may charge you.</p>
+  <h3>What leaves your laptop</h3>
   <ul>
-    <li>If you pick the free hearing, sound stays on this laptop. If you pick Deepgram, the sound of <b>both sides</b> of a call goes to Deepgram.</li>
-    <li>The words, your facts, resume and notes go to the AI companies you add keys for.</li>
-    <li>Answer about screen sends one picture of your screen when you use it.</li>
+    <li>Your words, facts, resume and notes go to the AI companies you pick.</li>
+    <li>If you use Deepgram, a speech-to-text company, it gets the sound of <b>everyone</b> on the call. The free choice keeps sound on this laptop.</li>
+    <li>When you ask about something on your screen, one picture of it goes to the AI.</li>
     <li>With a free Gemini key, Google may use what you send, and people may read it.</li>
   </ul>
-  <p><b>What stays</b></p>
-  <p>Calls and notes are plain files on your laptop. Only your keys are encrypted. The maker of Kindprep never gets any of it. If you choose to sign in with Google, a copy also goes into your own Google Drive.</p>
-  <p><b>Your part</b></p>
-  <p>Tell everyone on the call first. Many employers and schools do not allow live AI help, so ask, or only practice.</p>
-  <label class="check"><input type="checkbox" id="privacyOk"> I read this, and I will ask everyone before I use Kindprep on a call</label>
-  <div class="row"><button id="privacyMore" type="button" class="linkbtn small">Read the privacy page</button><span class="grow"></span><button id="privacyGo" class="primary" disabled>I agree, start</button></div>
+  <h3>What stays</h3>
+  <p>Calls and notes are plain files on your laptop. The maker of Kindprep never gets your calls, notes or keys. If you sign in with Google, a copy goes into your own Google Drive.</p>
+  <h3>Your part</h3>
+  <p>Ask everyone on the call first. If anyone says no, do not use it. Many employers and schools do not allow live AI help. If you are not sure, only practice.</p>
+  <label class="check"><input type="checkbox" id="privacyOk"> I am 18 or older. I agree to the terms, and I will ask everyone before I use Kindprep on a call</label>
+  <div class="row"><button id="termsMore" type="button" class="linkbtn small">Read the terms</button><button id="privacyMore" type="button" class="linkbtn small">Read the privacy page</button><span class="grow"></span><button id="privacyNo" type="button" class="ghost">No thanks, close</button><button id="privacyGo" class="primary" disabled>I agree, start</button></div>
+</dialog>
+<dialog id="dataDlg" aria-labelledby="dataH" aria-describedby="dataNever dataWhere">
+  <h2 id="dataH" tabindex="-1">Can we see how you use Kindprep?</h2>
+  <p>It helps us fix problems. The app works the same if you say no.</p>
+  <div id="dataWhat"><p>If you allow all, we get</p>
+    <ul><li>How much you use it, like how many answers you practice</li><li>If it helps, like how often you say "um"</li><li>Which AI and speech-to-text you set up</li><li>How many errors you get, and your app version</li></ul></div>
+  <fieldset id="dataList" hidden><legend>Check what is okay. Leave all empty to share nothing.</legend>
+    <label class="check"><input type="checkbox" id="dataUse"><span><b>How much I use it</b><span class="muted small">How many answers, calls and days, and how far I got in setup</span></span></label>
+    <label class="check"><input type="checkbox" id="dataHelp"><span><b>If it helps me</b><span class="muted small">If I came back later, and how many filler words like "um" I say in 100 words</span></span></label>
+    <label class="check"><input type="checkbox" id="dataSetup"><span><b>What I set up</b><span class="muted small">Which AI companies and which speech-to-text, never the keys</span></span></label>
+    <label class="check"><input type="checkbox" id="dataTrouble"><span><b>Problems</b><span class="muted small">How many errors I got, and my Kindprep version</span></span></label>
+  </fieldset>
+  <p id="dataNever"><b>Never sent.</b> Your name, email, words, answers, calls, files and keys.</p>
+  <details class="small" id="dataSee"><summary>See exactly what is sent</summary><pre id="dataText" tabindex="0" role="region" aria-label="Exactly what is sent"></pre></details>
+  <p id="dataWhere" class="muted small">It goes to PostHog, a company that keeps it for us, with a random code. PostHog can see your internet address. Change this any time in Settings, Help.</p>
+  <div class="row databtns" id="dataAsk"><button id="dataNo" type="button">Don't allow</button><button id="dataPick" type="button">Choose</button><button id="dataAll" type="button">Allow all</button></div>
+  <div class="row databtns" id="dataSaveRow" hidden><button id="dataBack" type="button">Back</button><button id="dataSave" type="button">Save my choices</button></div>
 </dialog>
 <dialog id="careDlg" aria-labelledby="careH"><h2 id="careH">Please talk to someone</h2><p id="careText"></p><div class="row"><span class="grow"></span><button id="careClose" class="primary">Close</button></div></dialog>
 
@@ -1144,5 +1169,6 @@
 <script src="whatsnew.js"></script>
 <script src="news.js"></script>
 <script src="share.js"></script>
+<script src="dataask.js"></script>
 </body>
 </html>

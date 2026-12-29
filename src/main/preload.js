@@ -38,6 +38,8 @@ contextBridge.exposeInMainWorld('rm', {
   },
   oldWorkResult: () => ipcRenderer.invoke('restore:result'),
   deleteAllData: () => ipcRenderer.invoke('data:wipe'), // 1.0.17
+  dataState: () => ipcRenderer.invoke('data:state'),
+  dataSet: (asked, choices) => ipcRenderer.invoke('data:set', asked, choices),
   shareStats: (said, copy) => ipcRenderer.invoke('share:stats', said, copy), // the text to share; copy: also put it on the clipboard
   copyDiagnostics: () => ipcRenderer.invoke('diag:copy'),
   spending: () => ipcRenderer.invoke('spending:summary'),

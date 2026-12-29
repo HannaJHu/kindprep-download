@@ -26,3 +26,13 @@ test('a cut-off copy changes nothing', () => {
   R.ask(live, old); assert.equal(R.restoreIfAsked(live).ok, false); assert.equal(fs.readFileSync(path.join(live, 'interviews.json'), 'utf8'), 'MINE'); assert.equal(fs.readFileSync(path.join(live, 'settings.json'), 'utf8'), 'S');
   assert.ok(!fs.readdirSync(live).some((f) => /^restore-new|^before-restore|^restore-my-work/.test(f)));
 });
+
+test('bringing back old work never brings back an old yes to sharing, or the other computer\'s code', () => {
+  const yes = { settingsVersion: 7, factSheet: 'OLD', shareData: { use: true }, dataAsked: '2026-12', dataId: 'other-code', dataSent: { day: 'x' } };
+  for (const mine of [null, { settingsVersion: 7, shareData: { use: false }, dataAsked: '2026-12' }]) {
+    const old = tmp(); const live = tmp(); fs.writeFileSync(path.join(old, 'settings.json'), JSON.stringify(yes)); if (mine) fs.writeFileSync(path.join(live, 'settings.json'), JSON.stringify(mine));
+    R.ask(live, old); assert.equal(R.restoreIfAsked(live).ok, true); const s = JSON.parse(fs.readFileSync(path.join(live, 'settings.json'), 'utf8'));
+    assert.equal(s.factSheet, 'OLD'); assert.ok(!('dataId' in s) && !('dataSent' in s)); assert.deepEqual(s.shareData, mine ? { use: false } : undefined); assert.equal(s.dataAsked, mine ? '2026-12' : undefined);
+    assert.match(fs.readFileSync(path.join(old, 'settings.json'), 'utf8'), /other-code/); // the copy itself is only read
+  }
+});

@@ -7,6 +7,7 @@ Kindprep is a free test version for Windows. This page says what happens to your
 ## The short version
 
 - Kindprep has no server and no accounts. The maker of Kindprep does not get your calls, notes or keys.
+- If you say yes, a few numbers about how you use the app go to its makers. This is off until you turn it on.
 - Kindprep sends information to other companies so it can work. You use your own keys with them.
 - If you pick the free hearing, sound stays on your laptop. If you pick Deepgram, the sound of **both sides** of a call goes to Deepgram.
 - The words from a call, and facts about you, go to the AI companies you added keys for.
@@ -85,11 +86,35 @@ Each company has its own rules for how long it keeps what it gets. Kindprep cann
 
 So you can tap Right Ctrl in any app, Kindprep listens for that key across Windows. It ignores every other key and saves none of them. You can turn it off in Settings, Shortcuts and screen help.
 
+### PostHog and Kit, only if you say yes
+
+These are new. Older versions do not have them. Both are off until you turn them on.
+
+**PostHog keeps what you let us see.** Kindprep asks you once. You can say no, or pick any of these.
+
+| Choice | What is sent |
+|---|---|
+| How much I use it | How many practice answers, practice calls, real calls and days, if you finished setup, and the setup step where you stopped |
+| If it helps me | If you came back within a week and after a week, and how many filler words you say in 100 words |
+| What I set up | Which AI companies you added keys for, and which speech-to-text you use |
+| Problems | Your Kindprep version, and how many errors it had lately |
+
+- A short message goes out only when one of these changed, ten times a day at most. It never starts during a call. Your name, email, words, answers, calls, files and keys are never sent.
+- It has a random code, so we can tell that two messages came from the same laptop.
+- PostHog sees your internet address when a message arrives, like any website does. We tell it not to work out your location.
+- **To stop**, open Settings, Help, and click **Stop sharing**. Nothing more goes out.
+- **To delete what was sent**, click **Delete what was sent** there. It copies your random code. Send the code to the friend who gave you Kindprep. They can then see which numbers were yours, and will use the code only to delete them. Never post the code on GitHub.
+- Do that before you delete everything on your laptop, because the code goes too.
+- Your choice stays on this laptop. If you bring back old work, an old choice does not come back with it.
+- We keep the numbers until you ask us to delete them or the test ends.
+
+**Kit keeps your email, if you sign up.** We use it for big updates and a few short surveys, including what you would pay for Kindprep. The sign-up page opens in your browser, so the app never sees your email. Kit may record when an email is opened or a link is clicked. Every email has a link to stop.
+
 ## What we do not do
 
 - We do not sell your information.
 - We do not show ads.
-- We do not track how you use the app. **Share my stats** in Settings, Help makes a short list of numbers, like how many answers you practiced. It shows you the whole list first, and it goes nowhere unless you copy it and send it yourself. The Help page can copy a list of app facts for you. It goes nowhere unless you paste it.
+- We do not track how you use the app unless you turn it on. **Share my stats** in Settings, Help makes a short list of numbers, like how many answers you practiced. It shows you the whole list first, and it goes nowhere unless you copy it and send it yourself. The Help page can copy a list of app facts for you. It goes nowhere unless you paste it.
 
 ## Things you can turn off
 

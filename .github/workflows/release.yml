@@ -26,7 +26,8 @@ jobs:
           if [ "$V" != "$LAST" ] && [ "$(printf '%s\n%s\n' "$LAST" "$V" | sort -V | tail -1)" = "$V" ]; then N=true; else N=false; echo "::notice::$V is not newer than $LAST, so nothing is released."; fi
           echo "isnew=$N" >> "$GITHUB_OUTPUT"
       - run: npm ci
-      - run: npx --no-install install-electron --no # once, before the tests start side by side
+      # Once, before the tests: they start side by side and would all unpack it at the same moment.
+      - run: npx --no-install install-electron --no
       - run: npm test
       - name: Add the Google sign-in ID, if there is one
         env:

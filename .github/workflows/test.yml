@@ -12,5 +12,6 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx --no-install install-electron --no # once, before the tests: they start side by side and would all unpack it at the same moment
+      # Once, before the tests: they start side by side and would all unpack it at the same moment.
+      - run: npx --no-install install-electron --no
       - run: npm test

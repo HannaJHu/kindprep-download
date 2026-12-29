@@ -1,4 +1,5 @@
 // Break things on purpose in the middle of a call. The call has to go on each time.
+process.env.KP_PING_MS ||= '1000'; process.env.KP_STALL_MS ||= '3000'; // short waits, so the test is quick
 const Q = require('./lib'); const { check: c, ai, wait, socks } = Q; const fs = require('fs'); const path = require('path'); const { dialog, BrowserWindow } = require('electron');
 Q.seed({ settings: { ...Q.READY, alwaysAnswer: false } }); Q.giveKeys('deepgram', 'groq', 'anthropic');
 Q.start(async ({ win, js, until, say, sent }) => {

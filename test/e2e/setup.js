@@ -9,8 +9,8 @@ Q.start(async ({ js, until, shot, win, sent }) => {
   c(await until(() => js("$('guide').open")), 'setup opens'); await wait(5200); await shot('s0'); c(await js("document.querySelector('.cplay').textContent==='Pause'"), 'the moving picture can be paused');
   await next(/who are you/); c(await js("document.activeElement.id==='gName'"), 'ready to type the name');
   await js("$('gName').value='Sam Lee';$('gField').value='nursing student';$('gField').dispatchEvent(new Event('input'));true"); await shot('s1');
-  await next(/Sam, let's get your free AI key/); await wait(7500); await shot('s2');
-  await js("$('gNext').click();true"); c(await until(async () => /Paste a key first/.test(await js("$('gMsgA').textContent"))), 'no key: says what to do');
+  await next(/Sam, let's turn on your free minutes/); await wait(7500); await shot('s2');
+  await js("$('gNext').click();true"); c(await until(async () => /Type your code first/.test(await js("$('gMsgC').textContent"))), 'no code: says what to do'); c(await js("const d=$('gKeyQ').closest('details');const shut=!d.open;d.querySelector('summary').click();shut&&d.open"), 'no code: your own key is one click away'); await wait(300); await shot('s2own');
   // A wrong key never counts as set up. A good key pasted offline is kept.
   const paste = (v) => js(`$('gKeyQ').value='${v}';$('gKeyQ').dispatchEvent(new Event('input'));true`); const msgA = () => js("$('gMsgA').textContent");
   Q.ai.groq.mode = 'reject'; await paste('gsk_WRONGWRONGWRONGWRONGWRONG'); c(await until(async () => /Groq said no/.test(await msgA()), 9000), `wrong key: ${await msgA()}`); c(!Q.keys.groq, 'the wrong key is taken out again');

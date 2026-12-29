@@ -3,8 +3,8 @@ const fs = require('fs'); const path = require('path'); const ud = path.join(pro
 fs.writeFileSync(path.join(ud, 'settings.json'), JSON.stringify({ settingsVersion: 7, setupDone: true, privacySeen: '2026-12', sttEngine: 'local', newsSeen: '99.0.0' }));
 const Q = require('./lib.js'); const { check: c, wait } = Q; const bar = "$('warn').hidden?'':$('warn').innerText";
 Q.start(async ({ js, until, shot }) => {
-  await js("showTab('practice');true"); c(await until(() => js(`/needs a free AI key/.test(${bar})`)), 'Practice says a key is missing'); c(await js("$('warnGo').textContent") === 'Get my free key', 'the button says what it does'); await shot('stuck-key');
-  await js("$('warnGo').click();true"); c(await until(() => js("$('guide').open && /free AI key/.test($('gTitle').textContent)")), 'the button opens the key step'); await js("$('gClose').click();showTab('home');true"); await wait(300);
+  await js("showTab('practice');true"); c(await until(() => js(`/Type your free code/.test(${bar})`)), 'Practice says a key is missing'); c(await js("$('warnGo').textContent") === 'Type my code', 'the button says what it does'); await shot('stuck-key');
+  await js("$('warnGo').click();true"); c(await until(() => js("$('guide').open && /free minutes/.test($('gTitle').textContent)")), 'the button opens the key step'); await js("$('gClose').click();showTab('home');true"); await wait(300);
   c(await js("document.querySelectorAll('#setupCard .primary').length") === 1, 'Home has one teal button'); c(await js("[...document.querySelectorAll('#readiness b')].map(x=>x.textContent).join()") === 'AI key,Hearing,Facts about you,Practice one question,Your voice (optional),Your Claude chats (optional)', 'the list is in order'); await shot('stuck-home');
   await js("document.querySelector('#readiness [data-guide]').click();true"); c(await until(() => js("$('guide').open")), 'Home opens the key step too'); await js("$('gClose').click();showTab('settings');setSection('keys');true"); await wait(200);
   c(await js("[...document.querySelectorAll('.keyget')].length") === 5, 'each key has a link'); await shot('stuck-keys');

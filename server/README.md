@@ -2,7 +2,7 @@
 
 This small server lets a tester use Kindprep with a code and no keys. It adds our keys, passes everything on to Claude and Deepgram, and counts the cost. It never saves words, sound or pictures.
 
-**It is not turned on.** The app hides everything about free minutes while `src/main/free-config.json` has no address.
+**It is on** from version 1.0.30. The address is in `src/main/free-config.json`. Without one, the app hides everything about free minutes. When you put a new server version online, keep its three secrets.
 
 ## Limits
 

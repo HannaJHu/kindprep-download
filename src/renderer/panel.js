@@ -266,7 +266,7 @@ function showTab(name) {
 
 // The banner at the top. Setup problems get a button that goes to Settings; it hides while you're on Settings.
 let warnMsg = ''; let warnGo = ''; let warnForce = false; let warnSetup = ''; let warnSetupGo = '';
-const SETUP_GO = { settings: 'Go to Settings', aikey: 'Get my free key', download: 'Download' }; // what the button in the message bar says
+const SETUP_GO = { settings: 'Go to Settings', aikey: 'Get my free key', code: 'Type my code', download: 'Download' }; // what the button in the message bar says
 const canHear = () => Boolean(MODEL.ready || (S && S.sttEngine === 'deepgram' && KEYS.deepgram));
 function warn(msg, go = '', force = false) { // force: show it on Settings too (she was just sent there because of it)
   if (!go && /in Settings/.test(msg || '')) go = 'settings'; // every "in Settings" message gets the button
@@ -277,7 +277,7 @@ function warn(msg, go = '', force = false) { // force: show it on Settings too (
   $('warn').hidden = !warnMsg || onSettings || setupShown;
   $('warn').innerHTML = warnMsg ? `<span>${esc(warnMsg)}</span>${go && !force ? `<button class="ghost small" id="warnGo">${SETUP_GO[go] || SETUP_GO.settings}</button>` : ''}` : '';
   if (go && $('warnGo')) $('warnGo').addEventListener('click', () => { // open the right part of Settings
-    if (go === 'aikey') { window.Guide.open('ai'); return; }
+    if (go === 'aikey' || go === 'code') { window.Guide.open('ai'); return; }
     if (go === 'download') { getModel(); return; }
     const m = warnMsg; showTab(go);
     if (go === 'settings') { if (/can't hear|speech model|speech download|speech-to-text/i.test(m)) setSection('calls'); else if (/key/i.test(m)) setSection('keys'); }
@@ -562,7 +562,7 @@ async function refreshKeys() {
   if (S && Object.keys(CATALOG).length) renderArenaPicks();
   refreshHome();
   const deaf = S && !canHear() && (S.sttEngine === 'deepgram' || MODEL.known);
-  [warnSetup, warnSetupGo] = !anyKey && FREE.done ? ['Your free minutes are used up. Everything you made is still here. Get your own free key to keep going.', 'aikey'] : !anyKey && FREE.on ? ['Type your free code, or add an AI key, so Kindprep can answer.', 'aikey'] : !anyKey ? ['Kindprep needs a free AI key first. It takes about 2 minutes.', 'aikey']
+  [warnSetup, warnSetupGo] = !anyKey && FREE.done ? ['Your free minutes are used up. Everything you made is still here. Get your own free key to keep going.', 'aikey'] : !anyKey && FREE.on ? ['Type your free code, or add an AI key, so Kindprep can answer.', 'code'] : !anyKey ? ['Kindprep needs a free AI key first. It takes about 2 minutes.', 'aikey']
     : deaf && MODEL.busy ? ['Getting ready to hear you. Keep Kindprep open until the speech download ends.', '']
       : deaf ? ["Kindprep can't hear you yet. Get the free download. It is 310 MB, one time.", 'download'] : ['', ''];
   warn(warnSetup, warnSetupGo);

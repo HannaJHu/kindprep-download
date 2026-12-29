@@ -1,7 +1,7 @@
 const test = require('node:test'); const assert = require('node:assert/strict'); const http = require('node:http');
 process.env.KP_FREE_URL = ''; const free = require('../src/main/free'); const { DeepgramStream } = require('../src/main/deepgram'); const claude = require('../src/main/claude');
 const PASS = `kpfree_${'A'.repeat(40)}`; let kept = ''; free._test({ read: (n) => (n === 'free' ? kept : ''), write: (_n, v) => { kept = v; } });
-test('hidden in the version we give out, until there is a server', () => { assert.equal(require('../src/main/free-config.json').url, ''); kept = PASS; assert.equal(free.state().on, false); assert.equal(free.passFor('anthropic'), ''); });
+test('goes to our own server and nowhere else, and does nothing until a code was typed', () => { assert.equal(require('../src/main/free-config.json').url, 'https://kindprep-free.kindprep.workers.dev'); kept = ''; assert.equal(free.state().on, true); assert.equal(free.state().have, false); assert.equal(free.passFor('anthropic'), ''); assert.deepEqual(free.claude('sk-ant-api03-real'), {}); });
 test('the pass covers Claude and Deepgram only, and stops when the minutes are gone', () => {
   process.env.KP_FREE_URL = 'https://free.example'; kept = PASS; free._test({ left: null });
   assert.equal(free.passFor('anthropic'), PASS); assert.equal(free.passFor('deepgram'), PASS); for (const n of ['openai', 'gemini', 'groq']) assert.equal(free.passFor(n), '');

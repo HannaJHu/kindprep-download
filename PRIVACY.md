@@ -63,7 +63,7 @@ They can get this.
 
 ### Free minutes, only if you type a code
 
-Some versions let you type a code that a friend gave you. Then you need no keys. Older versions do not have this.
+From version 1.0.30, you can type a code that a friend gave you. Then you need no keys.
 
 - **How it works.** What you say, write and show goes to Kindprep's small server. It adds our keys and passes everything straight on to **Anthropic** (Claude) and **Deepgram**. The answers come back the same way.
 - **What the server keeps.** A scrambled copy of your pass, when you typed the code, how many minutes it had, how much is used, and when you were last on a call. It never saves or logs your words, sound or pictures. It does not know your name or email.

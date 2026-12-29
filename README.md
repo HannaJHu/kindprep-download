@@ -22,7 +22,7 @@ New versions install by themselves when you close the app.
 
 ## Try this first
 
-1. Finish the setup guide. In a hurry? You can skip the AI key and still practice, with a simpler check.
+1. Finish the setup guide. If you got a **code** with this link, type it there and you need no keys. In a hurry? You can skip the AI key and still practice, with a simpler check.
 2. Open **Practice out loud** and answer one question.
 3. Read the one thing to fix, and try again.
 
@@ -31,6 +31,8 @@ For a practice call you need another person, like a friend on Zoom.
 Using it for sales or everyday calls? Pick that in setup, then write your products, prices and common questions in **My facts**. Tell everyone on the call first.
 
 ## What you need
+
+**Got a code? You only need headphones.** The code gives you free minutes with Claude and Deepgram. When they run out, or if you have no code, use your own keys.
 
 - **One AI key.** Groq is free to start. Claude writes the best answers and costs about 1 cent each. You pay the AI company, never Kindprep. At $2 a day the app stops using paid AIs until tomorrow, unless you change that. Groq keeps working. Gemini counts as paid, even with a free key.
 - **Speech-to-text.** Deepgram gives new accounts $200 of free credit. You can also use the free one that runs on your laptop.

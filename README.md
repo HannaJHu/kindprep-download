@@ -4,6 +4,8 @@ Kindprep is a Windows app that helps you get ready for interviews and feel calm 
 
 **This is a beta.** It is free, and it can have bugs. Thank you for testing it.
 
+![The Practice page, with a question and a Start answering button](docs/img/practice.png)
+
 ![The Home page, with the short setup list](docs/img/home.png)
 
 ## Download
@@ -38,6 +40,8 @@ The setup guide has a link for each one. The free choices, Groq and the speech-t
 
 Kindprep has no server and no accounts. Your calls and notes stay on your laptop, but the app sends sound and words to the AI companies you choose. The app also asks if we may see a few numbers about how you use it. Nothing is sent unless you say yes. Please read [the privacy page](PRIVACY.md) and [the beta terms](TERMS.md) first. You must be 18 or older.
 
+![The data question, with Don't allow, Choose and Allow all](docs/img/data-choice.png)
+
 ## Use it fairly
 
 Tell everyone on a call before you use Kindprep, and only go on if they agree. In some places, such as California, that is the law. Many employers and schools do not allow live AI help. If you are not sure, only use it to practice.
@@ -60,7 +64,7 @@ npm test
 npm start
 ```
 
-The app is made with Electron. `src/main` has the app logic, `src/renderer` has the screens, and `test` has the tests.
+The app is made with Electron. `src/main` has the app logic, `src/renderer` has the screens, and `test` has the tests. [Things to know](docs/THINGS_TO_KNOW.md) explains how versions go out.
 
 ## License
 
